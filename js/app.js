@@ -37,6 +37,9 @@
   let fabReportBtn = null;
   let gmapLocateBtn = null;
   let gmapDirectionsBtn = null;
+  let layersToggleBtn = null;
+  let layersPopoverEl = null;
+  let layersOptionsEl = null;
   let resetViewBtn = null;
   let refreshBtn = null;
   let legendToggleBtn = null;
@@ -62,6 +65,9 @@
     fabReportBtn = document.getElementById('fab-report-btn');
     gmapLocateBtn = document.getElementById('btn-gmap-locate');
     gmapDirectionsBtn = document.getElementById('btn-gmap-directions');
+    layersToggleBtn = document.getElementById('btn-layers-toggle');
+    layersPopoverEl = document.getElementById('layers-popover');
+    layersOptionsEl = document.getElementById('layers-popover-options');
     resetViewBtn = document.getElementById('btn-reset-view');
     refreshBtn = document.getElementById('btn-refresh-data');
     legendToggleBtn = document.getElementById('legend-toggle-btn');
@@ -114,6 +120,7 @@
     });
 
     renderFilterChips();
+    renderBasemapMenu();
     bindControls();
     loadReports({ checkDeepLink: true });
 
@@ -139,7 +146,15 @@
     });
 
     gmapDirectionsBtn?.addEventListener('click', () => {
+      closeLayersPopover();
       openGoogleMapsDirections();
+    });
+
+    layersToggleBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !layersPopoverEl?.classList.contains('is-open');
+      layersPopoverEl?.classList.toggle('is-open', willOpen);
+      layersToggleBtn.setAttribute('aria-expanded', String(willOpen));
     });
 
     resetViewBtn?.addEventListener('click', () => {
@@ -214,6 +229,8 @@
     document.addEventListener('click', (e) => {
       const wrap = document.getElementById('map-search-wrap');
       if (wrap && !wrap.contains(e.target)) hideSearchDropdown();
+      const layersWrap = document.getElementById('layers-fab-wrap');
+      if (layersWrap && !layersWrap.contains(e.target)) closeLayersPopover();
     });
 
     lightboxCloseBtn?.addEventListener('click', closeLightbox);
@@ -241,6 +258,37 @@
     });
   }
 
+  function closeLayersPopover() {
+    layersPopoverEl?.classList.remove('is-open');
+    layersToggleBtn?.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderBasemapMenu() {
+    if (!layersOptionsEl || !mapController) return;
+    const options = mapController.getBasemapOptions();
+    layersOptionsEl.innerHTML = options
+      .map(
+        (opt) => `
+        <button type="button" class="layers-option-btn${opt.active ? ' is-active' : ''}" data-basemap-key="${PBS.escapeHtml(opt.key)}" role="menuitemradio" aria-checked="${opt.active}">
+          <span class="layers-radio-dot" aria-hidden="true"></span>
+          <span>${PBS.escapeHtml(opt.label)}</span>
+        </button>
+      `
+      )
+      .join('');
+
+    layersOptionsEl.querySelectorAll('.layers-option-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-basemap-key');
+        if (key) {
+          mapController.setBasemap(key);
+          renderBasemapMenu();
+          closeLayersPopover();
+        }
+      });
+    });
+  }
+
   function renderFilterChips() {
     if (!filterBarEl) return;
     filterBarEl.innerHTML = PBS.FILTER_OPTIONS.map((opt) => {
@@ -250,12 +298,16 @@
         state.allReports.length > 0 && count >= 0
           ? `<span class="chip-count">${count}</span>`
           : '';
+      const leadingIcon =
+        opt.key === 'semua'
+          ? `<span class="chip-all-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L2.5 8.2L12 13.4L21.5 8.2L12 3Z"/><path d="M2.5 12.6L12 17.8L21.5 12.6L19.6 11.5L12 15.7L4.4 11.5L2.5 12.6Z" opacity="0.88"/><path d="M2.5 16.5L12 21.7L21.5 16.5L19.6 15.4L12 19.6L4.4 15.4L2.5 16.5Z" opacity="0.72"/></svg></span>`
+          : `<span class="chip-dot" style="background:${opt.dotColor}"></span>`;
       return `
         <button type="button"
                 class="filter-chip${active ? ' is-active' : ''}"
                 data-filter-key="${opt.key}"
                 aria-pressed="${active}">
-          <span class="chip-dot" style="background:${opt.dotColor}"></span>
+          ${leadingIcon}
           <span>${PBS.escapeHtml(opt.label)}</span>
           ${countBadge}
         </button>
@@ -763,40 +815,58 @@
       gmapLocateBtn.classList.add('is-locating');
     }
 
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
+    const job = PBS.acquireHighAccuracyGps({
+      targetAccuracy: 15,
+      maxWaitMs: 6000,
+      hardTimeoutMs: 14000,
+      onProgress: (coords, count) => {
+        state.userLocation = {
+          lat: coords.latitude,
+          lng: coords.longitude,
+          accuracy: coords.accuracy || 0,
+        };
+        mapController?.showUserLocation(coords.latitude, coords.longitude, coords.accuracy);
+        if (count === 1) {
+          mapController?.flyToLocation(coords.latitude, coords.longitude, 16);
+        }
+      },
+    });
+
+    job.promise
+      .then((coords) => {
         if (gmapLocateBtn) {
           gmapLocateBtn.disabled = false;
           gmapLocateBtn.classList.remove('is-locating');
           gmapLocateBtn.classList.add('is-active');
         }
-        const { latitude, longitude, accuracy } = position.coords;
+        const { latitude, longitude, accuracy } = coords;
+        const accMeters = Math.round(accuracy || 0);
         state.userLocation = { lat: latitude, lng: longitude, accuracy: accuracy || 0 };
         mapController?.showUserLocation(latitude, longitude, accuracy);
-        mapController?.flyToLocation(latitude, longitude, 16);
+        mapController?.flyToLocation(latitude, longitude, accMeters <= 30 ? 17 : 16);
         PBS.showToast(
-          `Lokasi Anda ditemukan (akurasi ±${Math.round(accuracy || 0)} m).`,
-          'success',
-          2600
+          accMeters > 80
+            ? `Lokasi ditemukan (akurasi ±${accMeters} m — sinyal dalam ruangan/Wi-Fi).`
+            : `Lokasi Anda terkunci akurat (±${accMeters} m).`,
+          accMeters > 80 ? 'info' : 'success',
+          3000
         );
-      },
-      (err) => {
+      })
+      .catch((err) => {
         if (gmapLocateBtn) {
           gmapLocateBtn.disabled = false;
           gmapLocateBtn.classList.remove('is-locating');
         }
         let msg = 'Gagal mendeteksi lokasi GPS Anda.';
-        if (err.code === err.PERMISSION_DENIED) {
+        if (err && err.code === 1) {
           msg = 'Izin lokasi ditolak. Aktifkan izin lokasi di browser agar fitur ini berfungsi.';
-        } else if (err.code === err.POSITION_UNAVAILABLE) {
+        } else if (err && err.code === 2) {
           msg = 'Sinyal GPS sedang tidak tersedia.';
-        } else if (err.code === err.TIMEOUT) {
+        } else if (err && err.code === 3) {
           msg = 'Permintaan lokasi GPS habis waktu. Silakan coba lagi.';
         }
         PBS.showToast(msg, 'warning', 3600);
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 }
-    );
+      });
   }
 
   function openGoogleMapsDirections() {
