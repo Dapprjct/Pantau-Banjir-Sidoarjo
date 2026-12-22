@@ -358,11 +358,17 @@
         .filter((pair) => Number.isFinite(pair[0]) && Number.isFinite(pair[1]));
       if (coords.length === 0) return;
       if (coords.length === 1) {
-        this.map.flyTo(coords[0], 15, { duration: 0.5 });
+        this.map.flyTo(coords[0], 16, { duration: 0.55 });
         return;
       }
       const bounds = window.L.latLngBounds(coords);
-      this.map.flyToBounds(bounds, { padding: [64, 64], maxZoom: 15, duration: 0.5 });
+      const isMobile = window.innerWidth < 900;
+      this.map.flyToBounds(bounds, {
+        paddingTopLeft: [isMobile ? 36 : 56, isMobile ? 168 : 190],
+        paddingBottomRight: [isMobile ? 56 : 76, isMobile ? 132 : 148],
+        maxZoom: 16,
+        duration: 0.55,
+      });
     }
 
     resetView() {

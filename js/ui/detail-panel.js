@@ -118,6 +118,11 @@
       const updatedRel = hasLaterUpdate ? PBS.formatRelativeTimeID(report.updated_at) : null;
 
       const coordsText = `${Number(report.latitude).toFixed(5)}, ${Number(report.longitude).toFixed(5)}`;
+      const ttlHours = typeof PBS.getReportTtlHours === 'function' ? PBS.getReportTtlHours() : 24;
+      const remainingText =
+        typeof PBS.formatRemainingValidityID === 'function'
+          ? PBS.formatRemainingValidityID(report, ttlHours)
+          : '';
 
       const staleNotice = stale
         ? `
@@ -242,6 +247,18 @@
                 <dd>
                   ${PBS.escapeHtml(updatedText)}
                   ${updatedRel ? `<span class="meta-rel">(${PBS.escapeHtml(updatedRel)})</span>` : ''}
+                </dd>
+              </div>`
+                : ''
+            }
+            ${
+              remainingText
+                ? `
+              <div class="detail-row">
+                <dt>Masa berlaku (${ttlHours} jam)</dt>
+                <dd>
+                  <strong>${PBS.escapeHtml(remainingText)}</strong>
+                  <span class="meta-rel">(diperpanjang otomatis saat diperbarui)</span>
                 </dd>
               </div>`
                 : ''
