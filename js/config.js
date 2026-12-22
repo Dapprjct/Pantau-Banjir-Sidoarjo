@@ -15,8 +15,8 @@
     APP_NAME: 'PANTAU BANJIR SIDOARJO',
 
     // Kredensial Supabase (isi dari Dashboard > Project Settings > API)
-    SUPABASE_URL: '',
-    SUPABASE_ANON_KEY: '',
+    SUPABASE_URL: 'https://qjxgnsqaokrmxvhgvjgk.supabase.co',
+    SUPABASE_ANON_KEY: 'sb_publishable_QdJY_i0JapTXjTTwoqMtZw_8MYP4xFQ',
 
     // Nama bucket Supabase Storage untuk foto banjir
     STORAGE_BUCKET: 'flood-photos',
