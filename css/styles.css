@@ -241,7 +241,7 @@ body.modal-open {
   border-radius: 14px !important;
   overflow: hidden;
   margin-left: 14px !important;
-  margin-bottom: 132px !important;
+  margin-bottom: 180px !important;
 }
 
 .leaflet-control-zoom a {
@@ -1152,6 +1152,38 @@ body.modal-open {
   width: 18px;
   height: 18px;
   color: #0f2d5c;
+}
+
+.ttl-notice-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 15px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: var(--radius-full);
+  background: rgba(240, 246, 255, 0.96);
+  backdrop-filter: blur(10px);
+  color: #163b72;
+  font-family: var(--font-display);
+  font-size: 0.79rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 5px 16px rgba(15, 37, 74, 0.12);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.ttl-notice-pill:hover {
+  transform: translateY(-1px);
+  background: var(--white);
+  box-shadow: 0 8px 20px rgba(15, 37, 74, 0.16);
+}
+
+.ttl-notice-pill svg {
+  width: 16px;
+  height: 16px;
+  color: #0f2d5c;
+  flex-shrink: 0;
 }
 
 .legend-panel {
@@ -2926,9 +2958,21 @@ body.modal-open {
     font-size: 0.8rem;
   }
 
+  .ttl-notice-pill {
+    height: 32px;
+    padding: 0 12px;
+    font-size: 0.72rem;
+    gap: 5px;
+  }
+
+  .ttl-notice-pill svg {
+    width: 14px;
+    height: 14px;
+  }
+
   .leaflet-control-zoom {
     margin-left: 12px !important;
-    margin-bottom: calc(max(8px, env(safe-area-inset-bottom, 8px)) + 110px) !important;
+    margin-bottom: calc(max(8px, env(safe-area-inset-bottom, 8px)) + 148px) !important;
   }
 
   .leaflet-control-attribution {
