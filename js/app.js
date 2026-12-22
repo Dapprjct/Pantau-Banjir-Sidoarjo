@@ -44,6 +44,7 @@
   let refreshBtn = null;
   let legendToggleBtn = null;
   let legendPanelEl = null;
+  let ttlBadgeBtn = null;
   let loadingBarEl = null;
   let lightboxEl = null;
   let lightboxImgEl = null;
@@ -72,6 +73,7 @@
     refreshBtn = document.getElementById('btn-refresh-data');
     legendToggleBtn = document.getElementById('legend-toggle-btn');
     legendPanelEl = document.getElementById('legend-panel');
+    ttlBadgeBtn = document.getElementById('btn-ttl-badge');
     loadingBarEl = document.getElementById('map-loading-pill');
     lightboxEl = document.getElementById('photo-lightbox');
     lightboxImgEl = document.getElementById('lightbox-image');
@@ -126,7 +128,20 @@
 
     window.setInterval(() => {
       if (state.allReports.length === 0) return;
-      mapController.renderReports(state.filteredReports);
+      const beforeLen = state.allReports.length;
+      if (typeof PBS.isReportExpired === 'function') {
+        state.allReports = state.allReports.filter((r) => !PBS.isReportExpired(r));
+      }
+      if (state.allReports.length !== beforeLen) {
+        if (state.selectedReportId && !state.allReports.some((r) => r.id === state.selectedReportId)) {
+          detailPanel.close();
+          PBS.showToast('Masa berlaku 24 jam laporan ini telah berakhir dan otomatis dihapus.', 'info', 3600);
+        }
+        renderFilterChips();
+        applyFiltersAndRender();
+      } else {
+        mapController.renderReports(state.filteredReports);
+      }
       if (state.selectedReportId) {
         const current = state.allReports.find((r) => r.id === state.selectedReportId);
         if (current && detailPanel.isOpen()) {
@@ -179,6 +194,15 @@
       const willOpen = !legendPanelEl?.classList.contains('is-open');
       legendPanelEl?.classList.toggle('is-open', willOpen);
       legendToggleBtn.setAttribute('aria-expanded', String(willOpen));
+    });
+
+    ttlBadgeBtn?.addEventListener('click', () => {
+      const ttl = typeof PBS.getReportTtlHours === 'function' ? PBS.getReportTtlHours() : 24;
+      PBS.showToast(
+        `Laporan berlaku ${ttl} jam dan terhapus otomatis jika tidak diperbarui. Gunakan "Perbarui Kondisi Banjir" pada detail titik untuk memperpanjang ${ttl} jam.`,
+        'info',
+        5200
+      );
     });
 
     searchInputEl?.addEventListener('input', () => {
@@ -319,6 +343,9 @@
         state.activeFilter = btn.getAttribute('data-filter-key') || 'semua';
         renderFilterChips();
         applyFiltersAndRender();
+        if (state.filteredReports.length > 0) {
+          mapController.fitToReports(state.filteredReports);
+        }
       });
     });
   }

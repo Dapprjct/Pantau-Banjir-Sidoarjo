@@ -213,6 +213,38 @@
     return ageMs > hours * 60 * 60 * 1000;
   }
 
+  function getReportTtlHours() {
+    const cfgVal = PBS.APP_CONFIG?.REPORT_TTL_HOURS;
+    return typeof cfgVal === 'number' && cfgVal > 0 ? cfgVal : 24;
+  }
+
+  function isReportExpired(report, ttlHours) {
+    const hours = typeof ttlHours === 'number' && ttlHours > 0 ? ttlHours : getReportTtlHours();
+    if (!report) return false;
+    const refTime = report.updated_at || report.created_at;
+    if (!refTime) return false;
+    const ts = new Date(refTime).getTime();
+    if (Number.isNaN(ts)) return false;
+    return Date.now() - ts >= hours * 60 * 60 * 1000;
+  }
+
+  function formatRemainingValidityID(report, ttlHours) {
+    const hours = typeof ttlHours === 'number' && ttlHours > 0 ? ttlHours : getReportTtlHours();
+    if (!report) return '';
+    const refTime = report.updated_at || report.created_at;
+    if (!refTime) return '';
+    const ts = new Date(refTime).getTime();
+    if (Number.isNaN(ts)) return '';
+    const remainingMs = ts + hours * 60 * 60 * 1000 - Date.now();
+    if (remainingMs <= 0) return 'Masa berlaku habis';
+    const totalMin = Math.max(1, Math.ceil(remainingMs / (60 * 1000)));
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    if (h === 0) return `Sisa ${m} menit`;
+    if (m === 0) return `Sisa ${h} jam`;
+    return `Sisa ${h} jam ${m} menit`;
+  }
+
   function formatDateTimeID(isoString) {
     if (!isoString) return '-';
     const date = new Date(isoString);
@@ -287,6 +319,9 @@
   PBS.FILTER_OPTIONS = FILTER_OPTIONS;
   PBS.getMarkerVisual = getMarkerVisual;
   PBS.isReportStale = isReportStale;
+  PBS.getReportTtlHours = getReportTtlHours;
+  PBS.isReportExpired = isReportExpired;
+  PBS.formatRemainingValidityID = formatRemainingValidityID;
   PBS.formatDateTimeID = formatDateTimeID;
   PBS.formatRelativeTimeID = formatRelativeTimeID;
   PBS.escapeHtml = escapeHtml;
