@@ -221,8 +221,197 @@
     });
   });
 
+  function normalizeAdminKey(value) {
+    return String(value || '')
+      .toLowerCase()
+      .replace(/\b(kecamatan|kec\.?|desa|kelurahan|kel\.?|kabupaten|kab\.?|dusun|dsn\.?)\b/gi, ' ')
+      .replace(/[^a-z0-9]/g, '')
+      .trim();
+  }
+
+  function findNearestDistrict(lat, lng) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    let best = null;
+    let bestDistSq = Infinity;
+    for (const d of SIDOARJO_DISTRICTS) {
+      const dLat = d.lat - lat;
+      const dLng = d.lng - lng;
+      const distSq = dLat * dLat + dLng * dLng;
+      if (distSq < bestDistSq) {
+        bestDistSq = distSq;
+        best = d;
+      }
+    }
+    return best;
+  }
+
+  function matchSidoarjoArea(districtCandidates, villageCandidates) {
+    const distList = (districtCandidates || []).filter(Boolean);
+    const villList = (villageCandidates || []).filter(Boolean);
+
+    let matchedDistrict = null;
+    for (const raw of distList) {
+      const key = normalizeAdminKey(raw);
+      if (!key) continue;
+      const exact = SIDOARJO_DISTRICTS.find((d) => normalizeAdminKey(d.name) === key);
+      if (exact) {
+        matchedDistrict = exact;
+        break;
+      }
+      const partial = SIDOARJO_DISTRICTS.find((d) => {
+        const dk = normalizeAdminKey(d.name);
+        return key.includes(dk) || dk.includes(key);
+      });
+      if (partial) {
+        matchedDistrict = partial;
+        break;
+      }
+    }
+
+    let matchedVillage = null;
+    let isCustomVillage = false;
+
+    const findVillageInDistrict = (dist, rawCandidates) => {
+      for (const raw of rawCandidates) {
+        const key = normalizeAdminKey(raw);
+        if (!key) continue;
+        for (const v of dist.villages) {
+          const cleaned = cleanVillageName(v);
+          const vk = normalizeAdminKey(cleaned);
+          if (vk === key) return cleaned;
+        }
+        for (const v of dist.villages) {
+          const cleaned = cleanVillageName(v);
+          const vk = normalizeAdminKey(cleaned);
+          if (vk.length >= 4 && (key.includes(vk) || vk.includes(key))) return cleaned;
+        }
+      }
+      return null;
+    };
+
+    if (matchedDistrict) {
+      matchedVillage = findVillageInDistrict(matchedDistrict, villList);
+    }
+
+    // Jika kecamatan belum ketemu, cari berdasarkan nama desa di seluruh Sidoarjo
+    if (!matchedDistrict && villList.length > 0) {
+      for (const raw of villList) {
+        const key = normalizeAdminKey(raw);
+        if (!key) continue;
+        const found = ALL_VILLAGES_INDEX.find((item) => normalizeAdminKey(item.village) === key);
+        if (found) {
+          matchedDistrict = findDistrictByName(found.district);
+          matchedVillage = found.village;
+          break;
+        }
+      }
+    }
+
+    // Jika desa terdeteksi dari geocoder tapi tidak ada persis di daftar dropdown
+    if (matchedDistrict && !matchedVillage && villList.length > 0) {
+      const cleanedRaw = String(villList[0])
+        .replace(/^\s*(desa|kelurahan|kel\.?|dusun)\s+/i, '')
+        .trim();
+      if (cleanedRaw && normalizeAdminKey(cleanedRaw) !== normalizeAdminKey(matchedDistrict.name)) {
+        matchedVillage = cleanedRaw;
+        isCustomVillage = true;
+      }
+    }
+
+    return {
+      district: matchedDistrict ? matchedDistrict.name : '',
+      village: matchedVillage || '',
+      isCustomVillage,
+    };
+  }
+
+  async function fetchJsonWithTimeout(url, timeoutMs) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), timeoutMs || 6000) : null;
+    try {
+      const res = await fetch(url, {
+        headers: { Accept: 'application/json' },
+        signal: controller ? controller.signal : undefined,
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    } finally {
+      if (timer) window.clearTimeout(timer);
+    }
+  }
+
+  async function reverseGeocodeSidoarjo(lat, lng) {
+    const districtCandidates = [];
+    const villageCandidates = [];
+    let roadHint = '';
+
+    // 1. Primary: OpenStreetMap Nominatim
+    const nomUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+      lat
+    )}&lon=${encodeURIComponent(lng)}&zoom=16&addressdetails=1&accept-language=id`;
+    const nom = await fetchJsonWithTimeout(nomUrl, 6000);
+    if (nom && nom.address) {
+      const a = nom.address;
+      [a.village, a.suburb, a.quarter, a.neighbourhood, a.hamlet, a.residential].forEach((v) => {
+        if (v) villageCandidates.push(v);
+      });
+      [a.city_district, a.municipality, a.district, a.suburb, a.town, a.county].forEach((d) => {
+        if (d) districtCandidates.push(d);
+      });
+      roadHint = a.road || a.pedestrian || a.amenity || a.building || '';
+    }
+
+    let matched = matchSidoarjoArea(districtCandidates, villageCandidates);
+
+    // 2. Backup: BigDataCloud free client-side reverse geocoder
+    if (!matched.district || !matched.village) {
+      const bdcUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(
+        lat
+      )}&longitude=${encodeURIComponent(lng)}&localityLanguage=id`;
+      const bdc = await fetchJsonWithTimeout(bdcUrl, 6000);
+      if (bdc) {
+        const admins = Array.isArray(bdc.localityInfo?.administrative)
+          ? bdc.localityInfo.administrative
+          : [];
+        admins.forEach((item) => {
+          if (!item || !item.name) return;
+          if (item.adminLevel === 7 || item.adminLevel === 8) {
+            villageCandidates.push(item.name);
+          } else if (item.adminLevel === 6) {
+            districtCandidates.push(item.name);
+          }
+        });
+        if (bdc.locality) {
+          villageCandidates.push(bdc.locality);
+          districtCandidates.push(bdc.locality);
+        }
+        matched = matchSidoarjoArea(districtCandidates, villageCandidates);
+      }
+    }
+
+    // 3. Fallback lokal terdekat jika koneksi geocoder gagal
+    if (!matched.district) {
+      const nearest = findNearestDistrict(lat, lng);
+      if (nearest) {
+        matched.district = nearest.name;
+      }
+    }
+
+    return {
+      district: matched.district,
+      village: matched.village,
+      isCustomVillage: matched.isCustomVillage,
+      roadHint: String(roadHint || '').trim(),
+    };
+  }
+
   PBS.SIDOARJO_DISTRICTS = SIDOARJO_DISTRICTS;
   PBS.cleanVillageName = cleanVillageName;
   PBS.findDistrictByName = findDistrictByName;
+  PBS.findNearestDistrict = findNearestDistrict;
+  PBS.matchSidoarjoArea = matchSidoarjoArea;
+  PBS.reverseGeocodeSidoarjo = reverseGeocodeSidoarjo;
   PBS.ALL_VILLAGES_INDEX = ALL_VILLAGES_INDEX;
 })((window.PBS = window.PBS || {}));

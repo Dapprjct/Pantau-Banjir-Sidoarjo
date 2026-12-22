@@ -15,6 +15,7 @@
     isLoading: true,
     loadError: null,
     unsubscribeRealtime: null,
+    userLocation: null,
   };
 
   let mapController = null;
@@ -34,6 +35,8 @@
   let configNoticeEl = null;
   let configNoticeTextEl = null;
   let fabReportBtn = null;
+  let gmapLocateBtn = null;
+  let gmapDirectionsBtn = null;
   let resetViewBtn = null;
   let refreshBtn = null;
   let legendToggleBtn = null;
@@ -57,6 +60,8 @@
     configNoticeEl = document.getElementById('config-notice-bar');
     configNoticeTextEl = document.getElementById('config-notice-text');
     fabReportBtn = document.getElementById('fab-report-btn');
+    gmapLocateBtn = document.getElementById('btn-gmap-locate');
+    gmapDirectionsBtn = document.getElementById('btn-gmap-directions');
     resetViewBtn = document.getElementById('btn-reset-view');
     refreshBtn = document.getElementById('btn-refresh-data');
     legendToggleBtn = document.getElementById('legend-toggle-btn');
@@ -127,6 +132,14 @@
   function bindControls() {
     fabReportBtn?.addEventListener('click', () => {
       reportModal.open();
+    });
+
+    gmapLocateBtn?.addEventListener('click', () => {
+      locateUserOnMap();
+    });
+
+    gmapDirectionsBtn?.addEventListener('click', () => {
+      openGoogleMapsDirections();
     });
 
     resetViewBtn?.addEventListener('click', () => {
@@ -737,6 +750,99 @@
     lightboxEl.classList.remove('is-open');
     lightboxEl.setAttribute('aria-hidden', 'true');
     lightboxImgEl.src = '';
+  }
+
+  function locateUserOnMap() {
+    if (!navigator.geolocation) {
+      PBS.showToast('Perangkat/browser Anda tidak mendukung fitur GPS.', 'warning', 3200);
+      return;
+    }
+
+    if (gmapLocateBtn) {
+      gmapLocateBtn.disabled = true;
+      gmapLocateBtn.classList.add('is-locating');
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        if (gmapLocateBtn) {
+          gmapLocateBtn.disabled = false;
+          gmapLocateBtn.classList.remove('is-locating');
+          gmapLocateBtn.classList.add('is-active');
+        }
+        const { latitude, longitude, accuracy } = position.coords;
+        state.userLocation = { lat: latitude, lng: longitude, accuracy: accuracy || 0 };
+        mapController?.showUserLocation(latitude, longitude, accuracy);
+        mapController?.flyToLocation(latitude, longitude, 16);
+        PBS.showToast(
+          `Lokasi Anda ditemukan (akurasi ±${Math.round(accuracy || 0)} m).`,
+          'success',
+          2600
+        );
+      },
+      (err) => {
+        if (gmapLocateBtn) {
+          gmapLocateBtn.disabled = false;
+          gmapLocateBtn.classList.remove('is-locating');
+        }
+        let msg = 'Gagal mendeteksi lokasi GPS Anda.';
+        if (err.code === err.PERMISSION_DENIED) {
+          msg = 'Izin lokasi ditolak. Aktifkan izin lokasi di browser agar fitur ini berfungsi.';
+        } else if (err.code === err.POSITION_UNAVAILABLE) {
+          msg = 'Sinyal GPS sedang tidak tersedia.';
+        } else if (err.code === err.TIMEOUT) {
+          msg = 'Permintaan lokasi GPS habis waktu. Silakan coba lagi.';
+        }
+        PBS.showToast(msg, 'warning', 3600);
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 }
+    );
+  }
+
+  function openGoogleMapsDirections() {
+    let targetLat = null;
+    let targetLng = null;
+    let targetLabel = '';
+
+    if (state.selectedReportId) {
+      const selected = state.allReports.find((r) => r.id === state.selectedReportId);
+      if (selected && Number.isFinite(Number(selected.latitude)) && Number.isFinite(Number(selected.longitude))) {
+        targetLat = Number(selected.latitude);
+        targetLng = Number(selected.longitude);
+        targetLabel = selected.location_description || `${selected.village}, ${selected.district}`;
+      }
+    }
+
+    if (targetLat === null || targetLng === null) {
+      const center = mapController?.getViewCenter();
+      if (center) {
+        targetLat = center.lat;
+        targetLng = center.lng;
+      } else {
+        targetLat = PBS.APP_CONFIG.MAP.CENTER[0];
+        targetLng = PBS.APP_CONFIG.MAP.CENTER[1];
+      }
+    }
+
+    const params = new URLSearchParams({
+      api: '1',
+      destination: `${targetLat.toFixed(6)},${targetLng.toFixed(6)}`,
+    });
+    if (state.userLocation) {
+      params.set(
+        'origin',
+        `${state.userLocation.lat.toFixed(6)},${state.userLocation.lng.toFixed(6)}`
+      );
+    }
+
+    const url = `https://www.google.com/maps/dir/?${params.toString()}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+
+    if (targetLabel) {
+      PBS.showToast(`Membuka rute Google Maps ke ${targetLabel}.`, 'info', 2600);
+    } else {
+      PBS.showToast('Membuka rute Google Maps dari area peta saat ini.', 'info', 2600);
+    }
   }
 
   document.addEventListener('DOMContentLoaded', init);
