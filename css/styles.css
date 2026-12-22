@@ -263,6 +263,48 @@ body.modal-open {
   border-bottom: none !important;
 }
 
+/* Leaflet basemap layer switcher refinement */
+.leaflet-control-layers {
+  border: 1px solid rgba(11, 37, 69, 0.14) !important;
+  border-radius: var(--radius-md) !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  box-shadow: var(--shadow-md) !important;
+  margin-left: 12px !important;
+  margin-bottom: 8px !important;
+  font-family: var(--font-sans) !important;
+  color: var(--navy-900) !important;
+}
+
+.leaflet-control-layers-toggle {
+  width: 36px !important;
+  height: 36px !important;
+  background-size: 18px 18px !important;
+}
+
+.leaflet-control-layers-expanded {
+  padding: 10px 12px !important;
+  font-size: 0.8rem !important;
+  font-weight: 600;
+}
+
+.leaflet-control-layers-base label {
+  display: block;
+  padding: 3px 0;
+  cursor: pointer;
+}
+
+.leaflet-control-layers-base label > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.leaflet-control-layers-base input[type='radio'] {
+  accent-color: var(--navy-900);
+  margin: 0;
+  cursor: pointer;
+}
+
 .leaflet-control-attribution {
   font-size: 10px !important;
   background: rgba(255, 255, 255, 0.82) !important;

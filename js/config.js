@@ -51,11 +51,36 @@
         minLng: 112.35,
         maxLng: 112.95,
       },
-      TILE_URL:
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      TILE_URL: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      TILE_LOCAL_URL: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
       TILE_SUBDOMAINS: [],
       TILE_ATTRIBUTION:
-        'Tiles &copy; <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> &mdash; Source: Esri, TomTom, Garmin, FAO, NOAA, USGS, &copy; OpenStreetMap contributors',
+        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
+      BASEMAPS: {
+        osm: {
+          label: 'OpenStreetMap',
+          url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          localUrl: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
+          maxNativeZoom: 19,
+          localMaxNativeZoom: 18,
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
+        },
+        esriStreet: {
+          label: 'Peta Jalan (Esri)',
+          url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+          maxNativeZoom: 19,
+          attribution:
+            'Tiles &copy; <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> &mdash; Source: Esri, TomTom, Garmin, FAO, NOAA, USGS',
+        },
+        esriSatellite: {
+          label: 'Satelit (Esri)',
+          url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          maxNativeZoom: 18,
+          attribution:
+            'Tiles &copy; <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> &mdash; Source: Esri, Maxar, Earthstar Geographics',
+        },
+      },
       FALLBACK_TILE_URL: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
       FALLBACK_TILE_ATTRIBUTION:
         '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',

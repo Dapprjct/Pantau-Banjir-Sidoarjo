@@ -51,34 +51,78 @@
 
       this.map = window.L.map(this.containerId, mapOpts);
 
-      window.L.control.zoom({ position: 'bottomleft' }).addTo(this.map);
-
-      const tileOpts = {
+      const isFileProtocol = window.location.protocol === 'file:';
+      const basemapsCfg = MAP.BASEMAPS || {};
+      const osmCfg = basemapsCfg.osm || {
+        label: 'OpenStreetMap',
+        url: MAP.TILE_URL,
+        localUrl: MAP.TILE_LOCAL_URL || MAP.FALLBACK_TILE_URL,
+        maxNativeZoom: 19,
+        localMaxNativeZoom: 18,
         attribution: MAP.TILE_ATTRIBUTION,
-        maxZoom: MAP.MAX_ZOOM,
       };
-      if (Array.isArray(MAP.TILE_SUBDOMAINS) && MAP.TILE_SUBDOMAINS.length > 0) {
-        tileOpts.subdomains = MAP.TILE_SUBDOMAINS;
-      }
 
-      const primaryTileLayer = window.L.tileLayer(MAP.TILE_URL, tileOpts).addTo(this.map);
+      const osmInitialUrl = isFileProtocol && osmCfg.localUrl ? osmCfg.localUrl : osmCfg.url;
+      const osmMaxNative =
+        isFileProtocol && osmCfg.localMaxNativeZoom
+          ? osmCfg.localMaxNativeZoom
+          : osmCfg.maxNativeZoom || 19;
 
-      if (MAP.FALLBACK_TILE_URL) {
+      const osmLayer = window.L.tileLayer(osmInitialUrl, {
+        attribution: osmCfg.attribution || MAP.TILE_ATTRIBUTION,
+        maxNativeZoom: osmMaxNative,
+        maxZoom: MAP.MAX_ZOOM,
+        referrerPolicy: 'strict-origin-when-cross-origin',
+      }).addTo(this.map);
+
+      if (!isFileProtocol && osmCfg.localUrl && osmCfg.localUrl !== osmCfg.url) {
         let tileErrorCount = 0;
         let switchedToFallback = false;
-        primaryTileLayer.on('tileerror', () => {
+        osmLayer.on('tileerror', () => {
           tileErrorCount += 1;
           if (!switchedToFallback && tileErrorCount >= 4) {
             switchedToFallback = true;
-            this.map.removeLayer(primaryTileLayer);
-            window.L.tileLayer(MAP.FALLBACK_TILE_URL, {
-              attribution: MAP.FALLBACK_TILE_ATTRIBUTION || MAP.TILE_ATTRIBUTION,
-              maxNativeZoom: 18,
-              maxZoom: MAP.MAX_ZOOM,
-            }).addTo(this.map);
+            osmLayer.options.maxNativeZoom = osmCfg.localMaxNativeZoom || 18;
+            osmLayer.setUrl(osmCfg.localUrl);
           }
         });
       }
+
+      const baseLayers = {};
+      baseLayers[osmCfg.label || 'OpenStreetMap'] = osmLayer;
+
+      if (basemapsCfg.esriStreet) {
+        baseLayers[basemapsCfg.esriStreet.label || 'Peta Jalan (Esri)'] = window.L.tileLayer(
+          basemapsCfg.esriStreet.url,
+          {
+            attribution: basemapsCfg.esriStreet.attribution,
+            maxNativeZoom: basemapsCfg.esriStreet.maxNativeZoom || 19,
+            maxZoom: MAP.MAX_ZOOM,
+          }
+        );
+      }
+
+      if (basemapsCfg.esriSatellite) {
+        baseLayers[basemapsCfg.esriSatellite.label || 'Satelit (Esri)'] = window.L.tileLayer(
+          basemapsCfg.esriSatellite.url,
+          {
+            attribution: basemapsCfg.esriSatellite.attribution,
+            maxNativeZoom: basemapsCfg.esriSatellite.maxNativeZoom || 18,
+            maxZoom: MAP.MAX_ZOOM,
+          }
+        );
+      }
+
+      if (Object.keys(baseLayers).length > 1) {
+        window.L.control
+          .layers(baseLayers, null, {
+            position: 'bottomleft',
+            collapsed: true,
+          })
+          .addTo(this.map);
+      }
+
+      window.L.control.zoom({ position: 'bottomleft' }).addTo(this.map);
 
       this.map.fitBounds(MAP.SIDOARJO_BOUNDS, { padding: [28, 28] });
 
