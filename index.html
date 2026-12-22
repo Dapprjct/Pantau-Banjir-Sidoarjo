@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Peta interaktif pemantauan titik lokasi banjir dan laporan warga di Kabupaten Sidoarjo." />
+  <title>PANTAU BANJIR SIDOARJO</title>
+
+  <!-- Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet & MarkerCluster -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="" />
+
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="map-page">
+  <!-- Header Ringkas Biru Tua (tanpa navigasi tidak relevan & tanpa tautan admin) -->
+  <header class="app-header">
+    <div class="brand-group">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+          <path d="M7.5 14.5c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0" />
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>PANTAU BANJIR SIDOARJO</h1>
+        <span>Peta Titik Lokasi Banjir &amp; Laporan Warga</span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="header-icon-btn" id="btn-reset-view" title="Tampilkan seluruh Kabupaten Sidoarjo" aria-label="Tampilkan seluruh Kabupaten Sidoarjo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <circle cx="12" cy="12" r="1" />
+        </svg>
+        <span class="btn-label-desktop">Sidoarjo</span>
+      </button>
+
+      <button type="button" class="header-icon-btn" id="btn-refresh-data" title="Segarkan laporan terbaru" aria-label="Segarkan laporan terbaru">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+          <polyline points="21 3 21 9 15 9" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Area Peta Utama (hampir seluruh layar) -->
+  <main class="map-workspace">
+    <!-- Peta Leaflet OpenStreetMap -->
+    <div id="flood-map" class="flood-map" role="application" aria-label="Peta interaktif titik banjir Kabupaten Sidoarjo"></div>
+
+    <!-- Bar Pencarian & Filter Mengambang di Atas Peta -->
+    <div class="map-controls-top">
+      <div class="search-and-notice">
+        <div class="search-wrap" id="map-search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            type="search"
+            id="map-search-input"
+            class="search-input"
+            placeholder="Cari kecamatan, desa, atau nama lokasi..."
+            autocomplete="off"
+            aria-label="Cari kecamatan, desa, atau nama lokasi banjir"
+          />
+          <button type="button" id="map-search-clear" class="search-clear hidden" aria-label="Hapus pencarian">&times;</button>
+          <div id="map-search-dropdown" class="search-dropdown" role="listbox" aria-label="Hasil pencarian lokasi"></div>
+        </div>
+
+        <div id="active-scope-pill" class="active-scope-pill hidden"></div>
+      </div>
+
+      <div class="filter-bar-scroll" role="group" aria-label="Filter status banjir">
+        <div id="filter-chips" class="filter-chips"></div>
+      </div>
+
+      <!-- Info ringan jika berjalan dalam mode lokal sebelum Supabase dihubungkan -->
+      <div id="config-notice-bar" class="config-notice-bar hidden" role="status">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <span id="config-notice-text">Mode lokal: menampilkan titik info banjir. Isi kredensial Supabase di <code>js/config.js</code> untuk sinkronisasi online.</span>
+      </div>
+    </div>
+
+    <!-- Indikator Muat Ringan -->
+    <div id="map-loading-pill" class="map-loading-pill hidden" role="status" aria-live="polite">
+      <span class="spinner-inline spinner-dark" aria-hidden="true"></span>
+      <span>Memuat titik banjir...</span>
+    </div>
+
+    <!-- Status Peta Kosong (tanpa data fiktif) -->
+    <div id="map-empty-state" class="map-empty-state hidden" role="status" aria-live="polite">
+      <div class="empty-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+          <circle cx="12" cy="10" r="3"/>
+        </svg>
+      </div>
+      <p class="empty-title" id="map-empty-text">Belum ada laporan banjir pada wilayah ini</p>
+      <p class="empty-sub hidden" id="map-empty-sub"></p>
+      <button type="button" class="btn btn-sm btn-primary hidden" id="map-empty-retry">Coba Lagi</button>
+    </div>
+
+    <!-- Bar Konfirmasi Pilih Titik Lokasi di Peta -->
+    <div id="map-pick-bar" class="map-pick-bar" role="dialog" aria-label="Pilih titik lokasi banjir di peta">
+      <div class="pick-bar-info">
+        <strong>Klik peta atau geser pin ke lokasi banjir</strong>
+        <span id="map-pick-bar-coord" class="pick-bar-coord">-</span>
+      </div>
+      <div class="pick-bar-actions">
+        <button type="button" class="btn btn-sm btn-outline" id="map-pick-cancel">Batal</button>
+        <button type="button" class="btn btn-sm btn-primary" id="map-pick-confirm">Gunakan Titik Ini</button>
+      </div>
+    </div>
+
+    <!-- Legenda Warna Marker (ringkas & dapat dilipat) -->
+    <div class="legend-widget">
+      <div id="legend-panel" class="legend-panel" aria-label="Keterangan warna marker">
+        <div class="legend-title">Keterangan Marker</div>
+        <ul class="legend-list">
+          <li><span class="legend-dot" style="background:#DC2626"></span> Banjir tinggi</li>
+          <li><span class="legend-dot" style="background:#EA580C"></span> Banjir sedang</li>
+          <li><span class="legend-dot" style="background:#EAB308"></span> Genangan ringan</li>
+          <li><span class="legend-dot" style="background:#16A34A"></span> Banjir sudah surut</li>
+          <li><span class="legend-dot" style="background:#64748B"></span> Belum diverifikasi</li>
+          <li><span class="legend-dot legend-dot-stale"></span> Informasi lama (&gt;6 jam)</li>
+        </ul>
+      </div>
+      <button type="button" id="legend-toggle-btn" class="legend-toggle-btn" aria-expanded="false" aria-controls="legend-panel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+        </svg>
+        <span>Legenda</span>
+      </button>
+    </div>
+
+    <!-- Tombol Mengambang "+ LAPORKAN BANJIR" -->
+    <button type="button" id="fab-report-btn" class="fab-report-btn" aria-label="Laporkan titik banjir baru">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg>
+      <span>LAPORKAN BANJIR</span>
+    </button>
+
+    <!-- Backdrop khusus mobile bottom sheet -->
+    <div id="detail-sheet-backdrop" class="detail-sheet-backdrop"></div>
+
+    <!-- Panel Informasi Titik Banjir (Kanan di Desktop / Bottom Sheet di Mobile) -->
+    <aside id="detail-panel" class="detail-panel" aria-label="Detail informasi titik banjir" aria-hidden="true">
+      <div class="sheet-handle-bar" id="detail-sheet-handle" role="button" aria-label="Geser atau ketuk untuk memperluas detail">
+        <span class="sheet-grabber"></span>
+      </div>
+      <button type="button" id="detail-close-btn" class="detail-close-btn" aria-label="Tutup panel informasi">&times;</button>
+      <div id="detail-panel-body" class="detail-panel-body"></div>
+    </aside>
+  </main>
+
+  <!-- Modal Formulir "+ LAPORKAN BANJIR" -->
+  <div id="report-modal-overlay" class="modal-overlay" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="report-modal-title">Laporkan Titik Banjir</h2>
+          <p class="modal-subtitle">Laporan masyarakat akan tampil abu-abu hingga diverifikasi oleh admin.</p>
+        </div>
+        <button type="button" id="report-modal-close" class="modal-close-btn" aria-label="Tutup formulir">&times;</button>
+      </div>
+
+      <form id="report-form" class="modal-body" novalidate>
+        <div id="report-form-error" class="form-error hidden" role="alert"></div>
+
+        <!-- 1. Nama pelapor (opsional) -->
+        <div class="form-group">
+          <label for="report-reporter-name">Nama pelapor <span class="label-opt">(opsional)</span></label>
+          <input type="text" id="report-reporter-name" name="reporter_name" maxlength="100" placeholder="Contoh: Budi / Warga RT 03" />
+        </div>
+
+        <!-- 2 & 3. Lokasi via Peta / GPS perangkat -->
+        <div class="form-group">
+          <label>Titik koordinat lokasi banjir <span class="label-req">*</span></label>
+          <div class="coord-picker-box">
+            <div class="coord-display" id="report-coord-display">Belum dipilih — pilih titik di peta atau gunakan GPS</div>
+            <div class="coord-actions">
+              <button type="button" id="btn-pick-on-map" class="btn btn-sm btn-outline">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+                </svg>
+                Pilih di Peta
+              </button>
+              <button type="button" id="btn-use-gps" class="btn btn-sm btn-sky">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/>
+                </svg>
+                Gunakan GPS
+              </button>
+            </div>
+          </div>
+          <p id="report-gps-hint" class="field-hint"></p>
+          <input type="hidden" id="report-lat" name="latitude" />
+          <input type="hidden" id="report-lng" name="longitude" />
+        </div>
+
+        <!-- 4 & 5. Kecamatan & Desa/Kelurahan -->
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="report-district">Kecamatan <span class="label-req">*</span></label>
+            <select id="report-district" name="district" required></select>
+          </div>
+          <div class="form-group">
+            <label for="report-village">Desa / Kelurahan <span class="label-req">*</span></label>
+            <select id="report-village" name="village" required disabled>
+              <option value="">Pilih kecamatan terlebih dahulu...</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group hidden" id="report-village-custom-wrap">
+          <label for="report-village-custom">Nama desa / kelurahan <span class="label-req">*</span></label>
+          <input type="text" id="report-village-custom" maxlength="100" placeholder="Tulis nama desa atau kelurahan" />
+        </div>
+
+        <!-- 6. Keterangan lokasi -->
+        <div class="form-group">
+          <label for="report-location-desc">Keterangan lokasi / nama jalan / patokan <span class="label-req">*</span></label>
+          <input type="text" id="report-location-desc" name="location_description" maxlength="300" required placeholder="Contoh: Jl. Raya Kalitengah depan balai desa" />
+        </div>
+
+        <!-- 7 & 9. Ketinggian air & Kondisi akses jalan -->
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="report-water-level-select">Ketinggian air <span class="label-req">*</span></label>
+            <select id="report-water-level-select" required></select>
+          </div>
+          <div class="form-group">
+            <label for="report-road-condition">Kondisi akses jalan <span class="label-req">*</span></label>
+            <select id="report-road-condition" name="road_condition" required></select>
+          </div>
+        </div>
+
+        <div class="form-group hidden" id="report-water-level-custom-wrap">
+          <label for="report-water-level-custom">Ketinggian air spesifik <span class="label-req">*</span></label>
+          <input type="text" id="report-water-level-custom" maxlength="60" placeholder="Contoh: sekitar 35 cm" />
+        </div>
+
+        <!-- 8. Kondisi banjir -->
+        <div class="form-group">
+          <label>Kondisi banjir <span class="label-req">*</span></label>
+          <div id="report-flood-status-grid" class="status-radio-grid"></div>
+        </div>
+
+        <!-- 10. Deskripsi situasi -->
+        <div class="form-group">
+          <label for="report-description">Deskripsi situasi <span class="label-req">*</span></label>
+          <textarea id="report-description" name="description" rows="3" maxlength="2000" required placeholder="Jelaskan kondisi genangan, apakah masuk ke rumah warga, arah arus air, atau hambatan di sekitar lokasi..."></textarea>
+        </div>
+
+        <!-- 11. Unggah foto (opsional) -->
+        <div class="form-group">
+          <label for="report-photo">Unggah foto lokasi <span class="label-opt">(opsional, maks. 5 MB)</span></label>
+          <label class="photo-drop-zone" id="report-photo-drop" for="report-photo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>
+            </svg>
+            <span><strong>Pilih foto</strong> atau tarik gambar ke sini</span>
+            <small>JPG, PNG, atau WebP &bull; Otomatis diperkecil agar cepat diunggah</small>
+          </label>
+          <input type="file" id="report-photo" accept="image/jpeg,image/png,image/webp" class="sr-only" />
+          <div id="report-photo-preview-wrap" class="photo-preview-wrap hidden">
+            <img id="report-photo-preview-img" alt="Pratinjau foto laporan" />
+            <button type="button" id="report-photo-remove" class="btn btn-sm btn-danger-outline">Hapus foto</button>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="report-cancel-btn" class="btn btn-outline">Batal</button>
+          <button type="submit" id="report-submit-btn" class="btn btn-primary">Kirim Laporan Banjir</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal "PERBARUI KONDISI BANJIR" -->
+  <div id="update-modal-overlay" class="modal-overlay" aria-hidden="true">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="update-modal-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="update-modal-title">Perbarui Kondisi Banjir</h2>
+          <p class="modal-subtitle">Setiap pembaruan disimpan sebagai riwayat dengan waktu masing-masing.</p>
+        </div>
+        <button type="button" id="update-modal-close" class="modal-close-btn" aria-label="Tutup formulir pembaruan">&times;</button>
+      </div>
+
+      <form id="update-form" class="modal-body" novalidate>
+        <div id="update-target-summary" class="update-target-summary"></div>
+        <div id="update-form-error" class="form-error hidden" role="alert"></div>
+
+        <div class="form-group">
+          <label>Pilih kondisi terbaru <span class="label-req">*</span></label>
+          <div id="update-status-grid" class="update-radio-grid"></div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="update-water-level-select">Ketinggian air terbaru <span class="label-opt">(opsional)</span></label>
+            <select id="update-water-level-select"></select>
+          </div>
+          <div class="form-group">
+            <label for="update-road-condition">Akses jalan terbaru <span class="label-opt">(opsional)</span></label>
+            <select id="update-road-condition"></select>
+          </div>
+        </div>
+
+        <div class="form-group hidden" id="update-water-level-custom-wrap">
+          <label for="update-water-level-custom">Ketinggian air spesifik</label>
+          <input type="text" id="update-water-level-custom" maxlength="60" placeholder="Contoh: turun menjadi 15 cm" />
+        </div>
+
+        <div class="form-group">
+          <label for="update-description">Keterangan tambahan <span class="label-opt">(opsional)</span></label>
+          <textarea id="update-description" name="description" rows="3" maxlength="2000" placeholder="Tambahkan catatan kondisi terkini di lapangan..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="update-photo">Foto terbaru <span class="label-opt">(opsional, maks. 5 MB)</span></label>
+          <label class="photo-drop-zone" id="update-photo-drop" for="update-photo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>
+            </svg>
+            <span><strong>Pilih foto terbaru</strong> atau tarik gambar ke sini</span>
+            <small>JPG, PNG, atau WebP</small>
+          </label>
+          <input type="file" id="update-photo" accept="image/jpeg,image/png,image/webp" class="sr-only" />
+          <div id="update-photo-preview-wrap" class="photo-preview-wrap hidden">
+            <img id="update-photo-preview-img" alt="Pratinjau foto pembaruan" />
+            <button type="button" id="update-photo-remove" class="btn btn-sm btn-danger-outline">Hapus foto</button>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="update-cancel-btn" class="btn btn-outline">Batal</button>
+          <button type="submit" id="update-submit-btn" class="btn btn-primary">Kirim Pembaruan Kondisi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Lightbox Foto Penuh -->
+  <div id="photo-lightbox" class="lightbox-overlay" aria-hidden="true" role="dialog" aria-label="Tampilan foto penuh">
+    <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Tutup foto">&times;</button>
+    <figure class="lightbox-figure">
+      <img id="lightbox-image" alt="Foto lokasi banjir" />
+      <figcaption id="lightbox-caption"></figcaption>
+    </figure>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- Scripts (tanpa type="module" agar peta langsung jalan baik lewat file:// maupun http://) -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" crossorigin=""></script>
+  <script src="js/config.js"></script>
+  <script src="js/constants.js"></script>
+  <script src="js/sidoarjo-data.js"></script>
+  <script src="js/initial-reports.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/ui/toast.js"></script>
+  <script src="js/services/reports-service.js"></script>
+  <script src="js/ui/map-controller.js"></script>
+  <script src="js/ui/detail-panel.js"></script>
+  <script src="js/ui/report-modal.js"></script>
+  <script src="js/ui/update-modal.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

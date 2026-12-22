@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin — PANTAU BANJIR SIDOARJO</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/admin.css" />
+</head>
+<body class="admin-body">
+  <!-- Gerbang Login Supabase Auth -->
+  <section id="admin-auth-gate" class="auth-gate">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+            <path d="M7.5 14.5c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0" />
+          </svg>
+        </div>
+        <div>
+          <h1>Admin Verifikasi</h1>
+          <p>PANTAU BANJIR SIDOARJO</p>
+        </div>
+      </div>
+
+      <div id="admin-config-warning" class="form-error hidden" role="alert">
+        Database Supabase belum dikonfigurasi. Isi <code>SUPABASE_URL</code> dan <code>SUPABASE_ANON_KEY</code> pada <code>js/config.js</code>.
+      </div>
+
+      <div id="admin-login-error" class="form-error hidden" role="alert"></div>
+
+      <form id="admin-login-form" class="auth-form">
+        <div class="form-group">
+          <label for="admin-email">Email admin</label>
+          <input type="email" id="admin-email" required autocomplete="email" placeholder="admin@contoh.id" />
+        </div>
+        <div class="form-group">
+          <label for="admin-password">Kata sandi</label>
+          <input type="password" id="admin-password" required autocomplete="current-password" placeholder="Masukkan kata sandi" />
+        </div>
+        <button type="submit" id="admin-login-submit" class="btn btn-primary btn-block">
+          Masuk ke Panel Admin
+        </button>
+      </form>
+
+      <a href="index.html" class="auth-back-link">&larr; Kembali ke Peta Publik</a>
+    </div>
+  </section>
+
+  <!-- Antarmuka Panel Admin -->
+  <div id="admin-app-shell" class="admin-shell hidden">
+    <header class="app-header admin-header">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+            <path d="M7.5 14.5c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>ADMIN PANTAU BANJIR SIDOARJO</h1>
+          <span id="admin-user-email">Admin</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <a href="index.html" class="header-icon-btn" title="Lihat peta publik">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/>
+            <line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>
+          </svg>
+          <span class="btn-label-desktop">Peta Publik</span>
+        </a>
+        <button type="button" class="header-icon-btn" id="admin-refresh-btn" title="Segarkan data" aria-label="Segarkan data">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>
+          </svg>
+        </button>
+        <button type="button" class="header-icon-btn" id="admin-logout-btn">Keluar</button>
+      </div>
+    </header>
+
+    <main class="admin-main">
+      <nav id="admin-tabs" class="admin-tabs" aria-label="Kategori laporan"></nav>
+
+      <div id="admin-toolbar" class="admin-toolbar">
+        <input type="search" id="admin-search-input" class="admin-search" placeholder="Cari lokasi, desa, kecamatan, atau pelapor..." />
+        <select id="admin-district-filter" class="admin-select" aria-label="Filter kecamatan"></select>
+      </div>
+
+      <section id="admin-content" class="admin-content" aria-live="polite">
+        <div class="admin-empty">Memuat data laporan...</div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Edit Laporan Admin -->
+  <div id="admin-edit-overlay" class="modal-overlay" aria-hidden="true">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-edit-title">
+      <div class="modal-header">
+        <h2 id="admin-edit-title">Edit Laporan Banjir</h2>
+        <button type="button" id="admin-edit-close" class="modal-close-btn" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="admin-edit-form" class="modal-body">
+        <div id="admin-edit-error" class="form-error hidden" role="alert"></div>
+
+        <div class="form-group">
+          <label for="edit-location-description">Nama / patokan lokasi</label>
+          <input type="text" id="edit-location-description" required maxlength="300" />
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="edit-flood-status">Kondisi banjir</label>
+            <select id="edit-flood-status" required></select>
+          </div>
+          <div class="form-group">
+            <label for="edit-verification-status">Status verifikasi</label>
+            <select id="edit-verification-status" required></select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="edit-water-level">Ketinggian air</label>
+            <input type="text" id="edit-water-level" required maxlength="60" />
+          </div>
+          <div class="form-group">
+            <label for="edit-road-condition">Akses jalan</label>
+            <select id="edit-road-condition" required></select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-description">Deskripsi situasi</label>
+          <textarea id="edit-description" rows="4" required maxlength="2000"></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="admin-edit-cancel" class="btn btn-outline">Batal</button>
+          <button type="submit" id="admin-edit-save" class="btn btn-primary">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Riwayat Pembaruan per Laporan -->
+  <div id="admin-history-overlay" class="modal-overlay" aria-hidden="true">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-history-title">
+      <div class="modal-header">
+        <h2 id="admin-history-title">Riwayat Pembaruan</h2>
+        <button type="button" id="admin-history-close" class="modal-close-btn" aria-label="Tutup">&times;</button>
+      </div>
+      <div id="admin-history-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" crossorigin=""></script>
+  <script src="js/config.js"></script>
+  <script src="js/constants.js"></script>
+  <script src="js/sidoarjo-data.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/ui/toast.js"></script>
+  <script src="js/services/admin-service.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
