@@ -15,6 +15,9 @@
       this.markersById = new Map();
       this.reportsById = new Map();
       this.selectedReportId = null;
+      this.baseLayersMap = {};
+      this.basemapOrder = [];
+      this.activeBasemapKey = 'osm';
 
       this.isPickMode = false;
       this.pickMarker = null;
@@ -88,41 +91,43 @@
         });
       }
 
-      const baseLayers = {};
-      baseLayers[osmCfg.label || 'OpenStreetMap'] = osmLayer;
+      this.baseLayersMap = {
+        osm: {
+          key: 'osm',
+          label: osmCfg.label || 'OpenStreetMap',
+          layer: osmLayer,
+        },
+      };
+      this.basemapOrder = ['osm'];
+      this.activeBasemapKey = 'osm';
 
       if (basemapsCfg.esriStreet) {
-        baseLayers[basemapsCfg.esriStreet.label || 'Peta Jalan (Esri)'] = window.L.tileLayer(
-          basemapsCfg.esriStreet.url,
-          {
+        this.baseLayersMap.esriStreet = {
+          key: 'esriStreet',
+          label: basemapsCfg.esriStreet.label || 'Peta Jalan (Esri)',
+          layer: window.L.tileLayer(basemapsCfg.esriStreet.url, {
             attribution: basemapsCfg.esriStreet.attribution,
             maxNativeZoom: basemapsCfg.esriStreet.maxNativeZoom || 19,
             maxZoom: MAP.MAX_ZOOM,
-          }
-        );
+          }),
+        };
+        this.basemapOrder.push('esriStreet');
       }
 
       if (basemapsCfg.esriSatellite) {
-        baseLayers[basemapsCfg.esriSatellite.label || 'Satelit (Esri)'] = window.L.tileLayer(
-          basemapsCfg.esriSatellite.url,
-          {
+        this.baseLayersMap.esriSatellite = {
+          key: 'esriSatellite',
+          label: basemapsCfg.esriSatellite.label || 'Satelit (Esri)',
+          layer: window.L.tileLayer(basemapsCfg.esriSatellite.url, {
             attribution: basemapsCfg.esriSatellite.attribution,
             maxNativeZoom: basemapsCfg.esriSatellite.maxNativeZoom || 18,
             maxZoom: MAP.MAX_ZOOM,
-          }
-        );
+          }),
+        };
+        this.basemapOrder.push('esriSatellite');
       }
 
       window.L.control.zoom({ position: 'bottomleft' }).addTo(this.map);
-
-      if (Object.keys(baseLayers).length > 1) {
-        window.L.control
-          .layers(baseLayers, null, {
-            position: 'bottomleft',
-            collapsed: true,
-          })
-          .addTo(this.map);
-      }
 
       this.map.fitBounds(MAP.SIDOARJO_BOUNDS, { padding: [28, 28] });
 
@@ -381,6 +386,27 @@
       };
     }
 
+    getBasemapOptions() {
+      return this.basemapOrder.map((key) => ({
+        key,
+        label: this.baseLayersMap[key].label,
+        active: key === this.activeBasemapKey,
+      }));
+    }
+
+    setBasemap(key) {
+      if (!this.map || !this.baseLayersMap[key] || key === this.activeBasemapKey) return;
+      const prev = this.baseLayersMap[this.activeBasemapKey];
+      const next = this.baseLayersMap[key];
+      if (prev && prev.layer && this.map.hasLayer(prev.layer)) {
+        this.map.removeLayer(prev.layer);
+      }
+      if (next && next.layer) {
+        next.layer.addTo(this.map);
+        this.activeBasemapKey = key;
+      }
+    }
+
     showUserLocation(lat, lng, accuracyMeters) {
       if (!this.map) return;
       const acc = accuracyMeters || 0;
@@ -411,17 +437,24 @@
       this.userLocationLayer = group.addTo(this.map);
     }
 
-    enterPickMode(initialLat, initialLng) {
+    enterPickMode(initialLat, initialLng, targetZoom) {
       if (!this.map) return;
       this.isPickMode = true;
       this.map.getContainer().classList.add('map-pick-mode');
 
       const center = this.map.getCenter();
-      const startLat = Number.isFinite(initialLat) ? initialLat : center.lat;
-      const startLng = Number.isFinite(initialLng) ? initialLng : center.lng;
+      const hasInitial = Number.isFinite(initialLat) && Number.isFinite(initialLng);
+      const startLat = hasInitial ? initialLat : center.lat;
+      const startLng = hasInitial ? initialLng : center.lng;
 
       this.setPickMarker(startLat, startLng);
-      this.map.panTo([startLat, startLng]);
+      const desiredZoom =
+        typeof targetZoom === 'number'
+          ? targetZoom
+          : hasInitial
+            ? Math.max(this.map.getZoom(), 17)
+            : Math.max(this.map.getZoom(), 15);
+      this.map.setView([startLat, startLng], desiredZoom, { animate: true });
       this.onPickLocationChange(startLat, startLng);
 
       this.pickClickHandler = (event) => {
@@ -488,5 +521,137 @@
     }
   }
 
+  /**
+   * Pengambilan GPS presisi tinggi menggunakan watchPosition multi-sampel.
+   * Memilih koordinat dengan akurasi (meter) paling kecil agar tidak meleset
+   * akibat fix awal berbasis menara seluler / Wi-Fi.
+   */
+  function acquireHighAccuracyGps(options) {
+    const opts = options || {};
+    const targetAccuracy = typeof opts.targetAccuracy === 'number' ? opts.targetAccuracy : 15;
+    const maxWaitMs = typeof opts.maxWaitMs === 'number' ? opts.maxWaitMs : 6500;
+    const hardTimeoutMs = typeof opts.hardTimeoutMs === 'number' ? opts.hardTimeoutMs : 15000;
+    const onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
+
+    let watchId = null;
+    let refineTimer = null;
+    let hardTimer = null;
+    let settled = false;
+    let bestCoords = null;
+    let sampleCount = 0;
+
+    const cleanup = () => {
+      if (watchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      if (refineTimer) {
+        window.clearTimeout(refineTimer);
+        refineTimer = null;
+      }
+      if (hardTimer) {
+        window.clearTimeout(hardTimer);
+        hardTimer = null;
+      }
+    };
+
+    let cancelFn = () => {
+      settled = true;
+      cleanup();
+    };
+
+    const promise = new Promise((resolve, reject) => {
+      if (!navigator.geolocation) {
+        reject(new Error('GEOLOCATION_UNSUPPORTED'));
+        return;
+      }
+
+      const finishSuccess = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(bestCoords);
+      };
+
+      const finishError = (err) => {
+        if (settled) return;
+        if (bestCoords) {
+          finishSuccess();
+          return;
+        }
+        settled = true;
+        cleanup();
+        reject(err);
+      };
+
+      cancelFn = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error('GPS_CANCELLED'));
+      };
+
+      hardTimer = window.setTimeout(() => {
+        if (bestCoords) {
+          finishSuccess();
+        } else {
+          finishError({ code: 3, message: 'Timeout' });
+        }
+      }, hardTimeoutMs);
+
+      watchId = navigator.geolocation.watchPosition(
+        (position) => {
+          if (settled || !position || !position.coords) return;
+          const c = position.coords;
+          const acc = Number.isFinite(c.accuracy) ? c.accuracy : 9999;
+          sampleCount += 1;
+
+          // Mulai jendela penyempurnaan setelah sampel pertama masuk (izin sudah diberikan)
+          if (!refineTimer) {
+            refineTimer = window.setTimeout(finishSuccess, maxWaitMs);
+          }
+
+          if (!bestCoords || acc < bestCoords.accuracy || (acc <= bestCoords.accuracy + 2 && sampleCount <= 4)) {
+            bestCoords = {
+              latitude: c.latitude,
+              longitude: c.longitude,
+              accuracy: acc,
+            };
+          }
+
+          if (onProgress && bestCoords) {
+            onProgress(bestCoords, sampleCount);
+          }
+
+          // Langsung kunci jika sudah dapat sinyal satelit sangat presisi
+          if (bestCoords && bestCoords.accuracy <= targetAccuracy) {
+            finishSuccess();
+          }
+        },
+        (err) => {
+          if (err && err.code === 1) {
+            // Izin ditolak — hentikan segera
+            settled = true;
+            cleanup();
+            reject(err);
+            return;
+          }
+          finishError(err);
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: hardTimeoutMs,
+          maximumAge: 0,
+        }
+      );
+    });
+
+    return {
+      promise,
+      cancel: () => cancelFn(),
+    };
+  }
+
   PBS.FloodMapController = FloodMapController;
+  PBS.acquireHighAccuracyGps = acquireHighAccuracyGps;
 })((window.PBS = window.PBS || {}));

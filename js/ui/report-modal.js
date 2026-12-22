@@ -52,6 +52,7 @@
       this.isPickingFromModal = false;
       this.geocodeRequestId = 0;
       this.pendingGeocodePromise = null;
+      this.activeGpsJob = null;
 
       this.populateStaticOptions();
       this.bindEvents();
@@ -193,6 +194,14 @@
         this.pickBar?.classList.remove('is-open');
         this.isPickingFromModal = false;
       }
+      if (!keepDraft && this.activeGpsJob) {
+        this.activeGpsJob.cancel();
+        this.activeGpsJob = null;
+        if (this.useGpsBtn) {
+          this.useGpsBtn.disabled = false;
+          this.useGpsBtn.classList.remove('is-loading');
+        }
+      }
       this.overlayEl.classList.remove('is-open');
       this.overlayEl.setAttribute('aria-hidden', 'true');
       if (!this.isPickingFromModal) document.body.classList.remove('modal-open');
@@ -213,10 +222,11 @@
       const existingLng = parseFloat(this.lngInput?.value || '');
       const dist = PBS.findDistrictByName(this.districtSelect?.value || '');
 
-      const initLat = Number.isFinite(existingLat) ? existingLat : dist ? dist.lat : null;
-      const initLng = Number.isFinite(existingLng) ? existingLng : dist ? dist.lng : null;
+      const hasExisting = Number.isFinite(existingLat) && Number.isFinite(existingLng);
+      const initLat = hasExisting ? existingLat : dist ? dist.lat : null;
+      const initLng = hasExisting ? existingLng : dist ? dist.lng : null;
 
-      this.mapController.enterPickMode(initLat, initLng);
+      this.mapController.enterPickMode(initLat, initLng, hasExisting ? 17 : 15);
     }
 
     handlePickUpdate(lat, lng) {
@@ -260,65 +270,110 @@
         return;
       }
 
+      if (this.activeGpsJob) {
+        this.activeGpsJob.cancel();
+        this.activeGpsJob = null;
+      }
+
       if (this.useGpsBtn) {
         this.useGpsBtn.disabled = true;
         this.useGpsBtn.classList.add('is-loading');
       }
-      this.setGpsHint('Meminta izin dan mencari posisi GPS Anda...', 'info');
+      this.setGpsHint(
+        'Mengunci sinyal GPS presisi tinggi (tunggu beberapa detik agar tidak meleset)...',
+        'info'
+      );
 
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
+      const job = PBS.acquireHighAccuracyGps({
+        targetAccuracy: 15,
+        maxWaitMs: 6500,
+        hardTimeoutMs: 15000,
+        onProgress: (coords) => {
+          const acc = Math.round(coords.accuracy || 0);
+          this.setGpsHint(
+            `Menyempurnakan titik GPS... akurasi terbaik saat ini ±${acc} m`,
+            acc <= 25 ? 'success' : 'info'
+          );
+          if (PBS.reportsService.isWithinReportBounds(coords.latitude, coords.longitude)) {
+            this.mapController?.showUserLocation(coords.latitude, coords.longitude, coords.accuracy);
+          }
+        },
+      });
+      this.activeGpsJob = job;
+
+      job.promise
+        .then((coords) => {
+          if (this.activeGpsJob === job) this.activeGpsJob = null;
           if (this.useGpsBtn) {
             this.useGpsBtn.disabled = false;
             this.useGpsBtn.classList.remove('is-loading');
           }
 
-          const { latitude, longitude, accuracy } = position.coords;
+          const { latitude, longitude, accuracy } = coords;
+          const accMeters = Math.round(accuracy || 0);
+
           if (!PBS.reportsService.isWithinReportBounds(latitude, longitude)) {
             this.setGpsHint(
-              `Lokasi GPS terdeteksi (${latitude.toFixed(4)}, ${longitude.toFixed(4)}) di luar wilayah pantau Kabupaten Sidoarjo. Gunakan "Pilih di Peta" untuk menentukan lokasi banjir.`,
+              `Lokasi GPS terdeteksi (${latitude.toFixed(4)}, ${longitude.toFixed(4)}, ±${accMeters} m) di luar wilayah pantau Kabupaten Sidoarjo. Gunakan "Pilih di Peta" untuk menentukan lokasi banjir.`,
               'warning'
             );
             return;
           }
 
-          const accText = `GPS perangkat (akurasi ±${Math.round(accuracy || 0)} m)`;
+          const isLowAccuracy = accMeters > 80;
+          const qualityLabel =
+            accMeters <= 25
+              ? `GPS sangat akurat (±${accMeters} m)`
+              : accMeters <= 80
+                ? `GPS cukup akurat (±${accMeters} m)`
+                : `Akurasi GPS masih lebar (±${accMeters} m — disarankan klik "Sesuaikan di Peta" agar pin tepat di lokasi)`;
+
           this.setCoordinates(
             latitude,
             longitude,
-            `${accText} — mendeteksi kecamatan & desa otomatis...`
+            `${qualityLabel} — mendeteksi kecamatan & desa otomatis...`,
+            isLowAccuracy ? 'warning' : 'success'
           );
           this.mapController?.showUserLocation(latitude, longitude, accuracy);
-          this.mapController?.flyToLocation(latitude, longitude, 16);
-          this.autoFillAdministrativeArea(latitude, longitude, accText);
-        },
-        (err) => {
+          this.mapController?.flyToLocation(latitude, longitude, 17);
+          this.autoFillAdministrativeArea(latitude, longitude, qualityLabel, isLowAccuracy);
+        })
+        .catch((err) => {
+          if (this.activeGpsJob === job) this.activeGpsJob = null;
           if (this.useGpsBtn) {
             this.useGpsBtn.disabled = false;
             this.useGpsBtn.classList.remove('is-loading');
           }
+          if (err && err.message === 'GPS_CANCELLED') return;
+
           let msg = 'Gagal mengambil lokasi GPS.';
-          if (err.code === err.PERMISSION_DENIED) {
-            msg = 'Izin lokasi ditolak. Silakan gunakan tombol "Pilih di Peta".';
-          } else if (err.code === err.POSITION_UNAVAILABLE) {
+          if (err && err.code === 1) {
+            msg = 'Izin lokasi ditolak. Aktifkan izin lokasi atau gunakan tombol "Pilih di Peta".';
+          } else if (err && err.code === 2) {
             msg = 'Sinyal GPS tidak tersedia. Silakan pilih titik langsung di peta.';
-          } else if (err.code === err.TIMEOUT) {
-            msg = 'Permintaan GPS habis waktu. Coba lagi atau pilih titik di peta.';
+          } else if (err && err.code === 3) {
+            msg = 'Permintaan GPS habis waktu. Coba di area terbuka atau pilih titik di peta.';
           }
           this.setGpsHint(msg, 'error');
-        },
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-      );
+        });
     }
 
-    setCoordinates(lat, lng, sourceText) {
+    setCoordinates(lat, lng, sourceText, tone) {
       if (this.latInput) this.latInput.value = Number(lat).toFixed(6);
       if (this.lngInput) this.lngInput.value = Number(lng).toFixed(6);
       if (this.coordDisplay) {
         this.coordDisplay.innerHTML = `<strong>${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}</strong>`;
         this.coordDisplay.classList.add('has-coord');
       }
-      this.setGpsHint(sourceText || '', 'success');
+      if (this.pickMapBtn) {
+        this.pickMapBtn.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+          </svg>
+          Sesuaikan di Peta
+        `;
+      }
+      this.setGpsHint(sourceText || '', tone || 'success');
       this.hideError();
     }
 
@@ -333,7 +388,7 @@
       this.gpsHint.className = `field-hint hint-${tone || 'info'}`;
     }
 
-    autoFillAdministrativeArea(lat, lng, sourceText) {
+    autoFillAdministrativeArea(lat, lng, sourceText, isLowAccuracy) {
       if (typeof PBS.reverseGeocodeSidoarjo !== 'function') return null;
 
       const reqId = ++this.geocodeRequestId;
@@ -390,30 +445,33 @@
             this.flashAutofilled(this.locationDescInput);
           }
 
+          const hintTone = isLowAccuracy ? 'warning' : 'success';
           if (filledDistrict && filledVillage) {
             this.areaAutoBadge?.classList.remove('hidden');
             this.setGpsHint(
               `${sourceText} • Terisi otomatis: ${filledVillage}, Kec. ${filledDistrict}`,
-              'success'
+              hintTone
             );
             PBS.showToast(
-              `Wilayah terdeteksi otomatis: ${filledVillage}, Kec. ${filledDistrict}`,
-              'success',
-              3000
+              isLowAccuracy
+                ? `Wilayah terdeteksi (${filledVillage}, Kec. ${filledDistrict}), tetapi akurasi GPS masih lebar — cek dengan "Sesuaikan di Peta".`
+                : `Wilayah terdeteksi otomatis: ${filledVillage}, Kec. ${filledDistrict}`,
+              isLowAccuracy ? 'warning' : 'success',
+              isLowAccuracy ? 4500 : 3000
             );
           } else if (filledDistrict) {
             this.areaAutoBadge?.classList.remove('hidden');
             this.setGpsHint(
               `${sourceText} • Kec. ${filledDistrict} terisi otomatis. Silakan pilih desa/kelurahan.`,
-              'info'
+              isLowAccuracy ? 'warning' : 'info'
             );
           } else {
-            this.setGpsHint(sourceText || '', 'success');
+            this.setGpsHint(sourceText || '', hintTone);
           }
         })
         .catch(() => {
           if (reqId === this.geocodeRequestId) {
-            this.setGpsHint(sourceText || '', 'success');
+            this.setGpsHint(sourceText || '', isLowAccuracy ? 'warning' : 'success');
           }
         })
         .finally(() => {
@@ -470,6 +528,14 @@
       if (this.coordDisplay) {
         this.coordDisplay.textContent = 'Belum dipilih — pilih titik di peta atau gunakan GPS';
         this.coordDisplay.classList.remove('has-coord');
+      }
+      if (this.pickMapBtn) {
+        this.pickMapBtn.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+          </svg>
+          Pilih di Peta
+        `;
       }
       this.setGpsHint('');
       this.areaAutoBadge?.classList.add('hidden');
