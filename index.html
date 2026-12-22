@@ -17,50 +17,53 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="" />
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="css/styles.css?v=3" />
+  <link rel="stylesheet" href="css/styles.css?v=5" />
 </head>
 <body class="map-page">
-  <!-- Header Ringkas Biru Tua (tanpa navigasi tidak relevan & tanpa tautan admin) -->
-  <header class="app-header">
-    <div class="brand-group">
-      <div class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
-          <path d="M7.5 14.5c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0" />
-        </svg>
-      </div>
-      <div class="brand-text">
-        <h1>PANTAU BANJIR SIDOARJO</h1>
-        <span>Peta Titik Lokasi Banjir &amp; Laporan Warga</span>
-      </div>
-    </div>
-
-    <div class="header-actions">
-      <button type="button" class="header-icon-btn" id="btn-reset-view" title="Tampilkan seluruh Kabupaten Sidoarjo" aria-label="Tampilkan seluruh Kabupaten Sidoarjo">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-          <path d="M3 3v5h5" />
-          <circle cx="12" cy="12" r="1" />
-        </svg>
-        <span class="btn-label-desktop">Sidoarjo</span>
-      </button>
-
-      <button type="button" class="header-icon-btn" id="btn-refresh-data" title="Segarkan laporan terbaru" aria-label="Segarkan laporan terbaru">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-          <polyline points="21 3 21 9 15 9" />
-        </svg>
-      </button>
-    </div>
-  </header>
-
-  <!-- Area Peta Utama (hampir seluruh layar) -->
+  <!-- Area Peta Utama (Full Screen dengan UI Mengambang) -->
   <main class="map-workspace">
     <!-- Peta Leaflet OpenStreetMap -->
     <div id="flood-map" class="flood-map" role="application" aria-label="Peta interaktif titik banjir Kabupaten Sidoarjo"></div>
 
-    <!-- Bar Pencarian & Filter Mengambang di Atas Peta -->
+    <!-- Header Mengambang, Pencarian & Filter di Atas Peta -->
     <div class="map-controls-top">
+      <header class="floating-header-card">
+        <span class="header-ribbon-accent" aria-hidden="true"></span>
+
+        <button type="button" class="header-brand-btn" id="btn-reset-view" title="Tampilkan seluruh Kabupaten Sidoarjo" aria-label="Pantau Banjir Sidoarjo — Kembali ke tampilan seluruh Kabupaten Sidoarjo">
+          <div class="floating-brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 48 40" fill="none">
+              <path d="M8 18.5L24 6.5L40 18.5" stroke="#0F3366" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M5 27.5C10.5 23 16 23 21.5 26.8C27 30.5 32.5 30.5 43 24.8" stroke="#1E88E5" stroke-width="3.6" stroke-linecap="round" />
+              <path d="M5 34C11 29.5 16.5 29.5 22 33.2C27.5 36.8 33.5 36.8 43 31.2" stroke="#0F3366" stroke-width="4.2" stroke-linecap="round" />
+            </svg>
+          </div>
+          <span class="header-vdivider" aria-hidden="true"></span>
+          <div class="floating-brand-text">
+            <h1>Pantau Banjir Sidoarjo</h1>
+            <span>Peta Titik Lokasi Banjir &amp; Laporan Warga</span>
+          </div>
+        </button>
+
+        <div class="floating-header-right">
+          <span class="header-vdivider hide-xs" aria-hidden="true"></span>
+          <span class="header-credit-pill hide-xs" title="Dikembangkan oleh Dapprjct">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" />
+              <path d="M19.5 3L20.3 5.7L23 6.5L20.3 7.3L19.5 10L18.7 7.3L16 6.5L18.7 5.7L19.5 3Z" opacity="0.85" />
+            </svg>
+            <span>Dapprjct</span>
+          </span>
+          <span class="header-vdivider hide-xs" aria-hidden="true"></span>
+          <button type="button" class="header-refresh-circle" id="btn-refresh-data" title="Segarkan laporan terbaru" aria-label="Segarkan laporan terbaru">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
       <div class="search-and-notice">
         <div class="search-wrap" id="map-search-wrap">
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
@@ -147,7 +150,7 @@
       </button>
     </div>
 
-    <!-- Tombol Cepat Gaya Google Maps (Lokasi Saya & Rute Google Maps) -->
+    <!-- Tombol Cepat Bulat (Lokasi Saya & Jenis Peta / Rute) -->
     <div class="gmap-quick-actions" aria-label="Navigasi cepat peta">
       <button
         type="button"
@@ -157,33 +160,80 @@
         aria-label="Pusatkan ke lokasi GPS saya"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <polygon points="15.8 8.2 13.5 13.5 8.2 15.8 10.5 10.5 15.8 8.2" fill="currentColor" stroke="none" />
-          <circle cx="12" cy="12" r="1.4" fill="#FFFFFF" stroke="none" />
+          <polygon points="3 11 22 2 13 21 11 13 3 11" />
         </svg>
       </button>
 
-      <button
-        type="button"
-        id="btn-gmap-directions"
-        class="gmap-fab gmap-fab-directions"
-        title="Buka rute di Google Maps"
-        aria-label="Buka rute di Google Maps"
-      >
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M21.71 11.29l-9-9a1 1 0 0 0-1.42 0l-9 9a1 1 0 0 0 0 1.42l9 9a1 1 0 0 0 1.42 0l9-9a1 1 0 0 0 0-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 0 1 1-1h5V7.5l3.5 3.5-3.5 3.5z" />
-        </svg>
-      </button>
+      <div class="layers-fab-wrap" id="layers-fab-wrap">
+        <div id="layers-popover" class="layers-popover" role="menu" aria-label="Pilih jenis peta">
+          <div class="layers-popover-title">Jenis Peta</div>
+          <div id="layers-popover-options" class="layers-popover-options"></div>
+          <div class="layers-popover-divider"></div>
+          <button type="button" id="btn-gmap-directions" class="layers-gmaps-btn">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M21.71 11.29l-9-9a1 1 0 0 0-1.42 0l-9 9a1 1 0 0 0 0 1.42l9 9a1 1 0 0 0 1.42 0l9-9a1 1 0 0 0 0-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 0 1 1-1h5V7.5l3.5 3.5-3.5 3.5z" />
+            </svg>
+            <span>Buka Rute Google Maps</span>
+          </button>
+        </div>
+        <button
+          type="button"
+          id="btn-layers-toggle"
+          class="gmap-fab gmap-fab-layers"
+          title="Ganti jenis peta & rute"
+          aria-label="Ganti jenis peta & rute"
+          aria-expanded="false"
+          aria-controls="layers-popover"
+        >
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2.8L2.5 8l9.5 5.2L21.5 8 12 2.8z" />
+            <path d="M2.5 12.2l9.5 5.2 9.5-5.2-2-1.1-7.5 4.1-7.5-4.1-2 1.1z" opacity="0.88" />
+            <path d="M2.5 16.3l9.5 5.2 9.5-5.2-2-1.1-7.5 4.1-7.5-4.1-2 1.1z" opacity="0.72" />
+          </svg>
+        </button>
+      </div>
     </div>
 
-    <!-- Tombol Mengambang "+ LAPORKAN BANJIR" -->
+    <!-- Tombol Mengambang "Laporkan Banjir >" -->
     <button type="button" id="fab-report-btn" class="fab-report-btn" aria-label="Laporkan titik banjir baru">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
-        <line x1="12" y1="5" x2="12" y2="19" />
-        <line x1="5" y1="12" x2="19" y2="12" />
+      <svg class="fab-megaphone-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M18 3.5a1 1 0 0 0-1.45-.89L9.8 6H5.5A2.5 2.5 0 0 0 3 8.5v3A2.5 2.5 0 0 0 5.5 14H6l1.35 5.4a1.25 1.25 0 0 0 1.21.95h1.2a1 1 0 0 0 .97-1.24L9.7 14h.1l6.75 3.39A1 1 0 0 0 18 16.5v-13z" />
+        <path d="M20 8.5c1.1.8 1.7 1.85 1.7 3s-.6 2.2-1.7 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
       </svg>
-      <span>LAPORKAN BANJIR</span>
+      <span>Laporkan Banjir</span>
+      <svg class="fab-chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="9 18 15 12 9 6" />
+      </svg>
     </button>
+
+    <!-- Banner Bawah Civic "Sidoarjo Tangguh" -->
+    <footer class="civic-footer-bar" aria-label="Slogan Sidoarjo Tangguh">
+      <div class="civic-footer-left">
+        <svg class="civic-flag-icon" viewBox="0 0 32 24" aria-hidden="true">
+          <path d="M4 5C10 2 18 7 28 3.5V12C18 15.5 10 10.5 4 13.5V5Z" fill="#DC2626" />
+          <path d="M4 13.5C10 10.5 18 15.5 28 12V20C18 23.5 10 18.5 4 21.5V13.5Z" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="0.6" />
+        </svg>
+        <div class="civic-motto">
+          <strong>Sidoarjo Tangguh,</strong>
+          <span>Siap Menghadapi Banjir</span>
+        </div>
+      </div>
+
+      <div class="civic-footer-skyline" aria-hidden="true">
+        <svg viewBox="0 0 420 56" preserveAspectRatio="xMidYMax meet" fill="currentColor">
+          <path d="M0 56V47c12-1 18-9 28-8 7 1 11 5 18 5 6 0 10-8 16-8 5 0 8 5 13 5V28l7-14 7 14v15h8V24h6v-9l4-8 4 8v9h6v18h10c3-7 8-12 15-12 6 0 11 4 14 10h8V30l12-6 12 6v14h10V33c4-7 13-11 22-11s18 4 22 11v11h10V27l7-15 7 15v17h12V34h16v10h9c4-6 10-10 17-10 7 0 13 4 17 10h12V22l5-12 5 12v22h11c5-5 12-7 20-5 7 2 13 7 21 8v9H0z" />
+        </svg>
+      </div>
+
+      <div class="civic-footer-right">
+        <span class="civic-footer-vdivider" aria-hidden="true"></span>
+        <div class="civic-tagline">
+          <span>Bersama Wujudkan Sidoarjo</span>
+          <strong>Yang Lebih Aman dan Resilien</strong>
+        </div>
+      </div>
+      <span class="civic-footer-wave" aria-hidden="true"></span>
+    </footer>
 
     <!-- Backdrop khusus mobile bottom sheet -->
     <div id="detail-sheet-backdrop" class="detail-sheet-backdrop"></div>
@@ -413,10 +463,10 @@
   <script src="js/supabase-client.js"></script>
   <script src="js/ui/toast.js"></script>
   <script src="js/services/reports-service.js"></script>
-  <script src="js/ui/map-controller.js?v=3"></script>
+  <script src="js/ui/map-controller.js?v=5"></script>
   <script src="js/ui/detail-panel.js?v=3"></script>
-  <script src="js/ui/report-modal.js?v=3"></script>
+  <script src="js/ui/report-modal.js?v=4"></script>
   <script src="js/ui/update-modal.js"></script>
-  <script src="js/app.js?v=3"></script>
+  <script src="js/app.js?v=5"></script>
 </body>
 </html>
