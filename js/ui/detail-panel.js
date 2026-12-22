@@ -174,6 +174,19 @@
             </svg>
             PERBARUI KONDISI BANJIR
           </button>
+          <a
+            href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+              `${Number(report.latitude).toFixed(6)},${Number(report.longitude).toFixed(6)}`
+            )}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-gmaps-dir btn-block"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M21.71 11.29l-9-9a1 1 0 0 0-1.42 0l-9 9a1 1 0 0 0 0 1.42l9 9a1 1 0 0 0 1.42 0l9-9a1 1 0 0 0 0-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 0 1 1-1h5V7.5l3.5 3.5-3.5 3.5z"/>
+            </svg>
+            BUKA RUTE DI GOOGLE MAPS
+          </a>
         </div>
 
         <div class="detail-metrics-grid">

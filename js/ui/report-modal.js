@@ -31,6 +31,8 @@
       this.villageSelect = document.getElementById('report-village');
       this.villageCustomWrap = document.getElementById('report-village-custom-wrap');
       this.villageCustomInput = document.getElementById('report-village-custom');
+      this.locationDescInput = document.getElementById('report-location-desc');
+      this.areaAutoBadge = document.getElementById('report-area-auto-badge');
 
       this.waterPresetSelect = document.getElementById('report-water-level-select');
       this.waterCustomWrap = document.getElementById('report-water-level-custom-wrap');
@@ -48,6 +50,8 @@
       this.pendingPickLatLng = null;
       this.isSubmitting = false;
       this.isPickingFromModal = false;
+      this.geocodeRequestId = 0;
+      this.pendingGeocodePromise = null;
 
       this.populateStaticOptions();
       this.bindEvents();
@@ -234,7 +238,8 @@
           );
           return;
         }
-        this.setCoordinates(lat, lng, 'Dipilih melalui peta');
+        this.setCoordinates(lat, lng, 'Dipilih melalui peta — mendeteksi kecamatan & desa...');
+        this.autoFillAdministrativeArea(lat, lng, 'Dipilih melalui peta');
       }
       this.mapController?.exitPickMode();
       this.pickBar?.classList.remove('is-open');
@@ -277,14 +282,15 @@
             return;
           }
 
+          const accText = `GPS perangkat (akurasi ±${Math.round(accuracy || 0)} m)`;
           this.setCoordinates(
             latitude,
             longitude,
-            `GPS perangkat (akurasi ±${Math.round(accuracy || 0)} m)`
+            `${accText} — mendeteksi kecamatan & desa otomatis...`
           );
           this.mapController?.showUserLocation(latitude, longitude, accuracy);
           this.mapController?.flyToLocation(latitude, longitude, 16);
-          PBS.showToast('Lokasi GPS berhasil diperoleh.', 'success', 2600);
+          this.autoFillAdministrativeArea(latitude, longitude, accText);
         },
         (err) => {
           if (this.useGpsBtn) {
@@ -327,6 +333,106 @@
       this.gpsHint.className = `field-hint hint-${tone || 'info'}`;
     }
 
+    autoFillAdministrativeArea(lat, lng, sourceText) {
+      if (typeof PBS.reverseGeocodeSidoarjo !== 'function') return null;
+
+      const reqId = ++this.geocodeRequestId;
+      const promise = PBS.reverseGeocodeSidoarjo(lat, lng)
+        .then((result) => {
+          if (reqId !== this.geocodeRequestId || !result) return;
+
+          let filledDistrict = '';
+          let filledVillage = '';
+
+          if (result.district && this.districtSelect) {
+            this.districtSelect.value = result.district;
+            if (this.districtSelect.value === result.district) {
+              filledDistrict = result.district;
+              this.populateVillages(result.district);
+              this.flashAutofilled(this.districtSelect);
+            }
+          }
+
+          if (filledDistrict && result.village && this.villageSelect) {
+            if (result.isCustomVillage) {
+              this.villageSelect.value = '__custom__';
+              this.villageCustomWrap?.classList.remove('hidden');
+              if (this.villageCustomInput) {
+                this.villageCustomInput.required = true;
+                this.villageCustomInput.value = result.village;
+                this.flashAutofilled(this.villageCustomInput);
+              }
+              filledVillage = result.village;
+            } else {
+              this.villageSelect.value = result.village;
+              if (this.villageSelect.value === result.village) {
+                filledVillage = result.village;
+                this.flashAutofilled(this.villageSelect);
+              } else {
+                this.villageSelect.value = '__custom__';
+                this.villageCustomWrap?.classList.remove('hidden');
+                if (this.villageCustomInput) {
+                  this.villageCustomInput.required = true;
+                  this.villageCustomInput.value = result.village;
+                  this.flashAutofilled(this.villageCustomInput);
+                }
+                filledVillage = result.village;
+              }
+            }
+          }
+
+          if (
+            result.roadHint &&
+            this.locationDescInput &&
+            this.locationDescInput.value.trim().length === 0
+          ) {
+            this.locationDescInput.value = result.roadHint;
+            this.flashAutofilled(this.locationDescInput);
+          }
+
+          if (filledDistrict && filledVillage) {
+            this.areaAutoBadge?.classList.remove('hidden');
+            this.setGpsHint(
+              `${sourceText} • Terisi otomatis: ${filledVillage}, Kec. ${filledDistrict}`,
+              'success'
+            );
+            PBS.showToast(
+              `Wilayah terdeteksi otomatis: ${filledVillage}, Kec. ${filledDistrict}`,
+              'success',
+              3000
+            );
+          } else if (filledDistrict) {
+            this.areaAutoBadge?.classList.remove('hidden');
+            this.setGpsHint(
+              `${sourceText} • Kec. ${filledDistrict} terisi otomatis. Silakan pilih desa/kelurahan.`,
+              'info'
+            );
+          } else {
+            this.setGpsHint(sourceText || '', 'success');
+          }
+        })
+        .catch(() => {
+          if (reqId === this.geocodeRequestId) {
+            this.setGpsHint(sourceText || '', 'success');
+          }
+        })
+        .finally(() => {
+          if (reqId === this.geocodeRequestId) {
+            this.pendingGeocodePromise = null;
+          }
+        });
+
+      this.pendingGeocodePromise = promise;
+      return promise;
+    }
+
+    flashAutofilled(el) {
+      if (!el) return;
+      el.classList.remove('is-autofilled');
+      void el.offsetWidth;
+      el.classList.add('is-autofilled');
+    }
+
     handleSelectedPhoto(file) {
       if (!file) return;
       const check = PBS.reportsService.validatePhotoFile(file);
@@ -366,6 +472,9 @@
         this.coordDisplay.classList.remove('has-coord');
       }
       this.setGpsHint('');
+      this.areaAutoBadge?.classList.add('hidden');
+      this.geocodeRequestId += 1;
+      this.pendingGeocodePromise = null;
       this.populateVillages('');
       this.waterCustomWrap?.classList.add('hidden');
       if (this.waterCustomInput) this.waterCustomInput.required = false;
@@ -410,6 +519,10 @@
       if (!PBS.reportsService.isWithinReportBounds(lat, lng)) {
         this.showError('Koordinat berada di luar wilayah pantau Kabupaten Sidoarjo.');
         return;
+      }
+
+      if (this.pendingGeocodePromise) {
+        await this.pendingGeocodePromise;
       }
 
       const district = this.districtSelect?.value?.trim() || '';

@@ -113,6 +113,8 @@
         );
       }
 
+      window.L.control.zoom({ position: 'bottomleft' }).addTo(this.map);
+
       if (Object.keys(baseLayers).length > 1) {
         window.L.control
           .layers(baseLayers, null, {
@@ -121,8 +123,6 @@
           })
           .addTo(this.map);
       }
-
-      window.L.control.zoom({ position: 'bottomleft' }).addTo(this.map);
 
       this.map.fitBounds(MAP.SIDOARJO_BOUNDS, { padding: [28, 28] });
 
@@ -366,6 +366,19 @@
         padding: [28, 28],
         duration: 0.45,
       });
+    }
+
+    getViewCenter() {
+      if (!this.map) {
+        const c = PBS.APP_CONFIG.MAP.CENTER;
+        return { lat: c[0], lng: c[1], zoom: PBS.APP_CONFIG.MAP.DEFAULT_ZOOM };
+      }
+      const center = this.map.getCenter();
+      return {
+        lat: center.lat,
+        lng: center.lng,
+        zoom: this.map.getZoom(),
+      };
     }
 
     showUserLocation(lat, lng, accuracyMeters) {
