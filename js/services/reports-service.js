@@ -9,16 +9,26 @@
   function getLocalReports() {
     const key = PBS.APP_CONFIG.LOCAL_STORAGE_KEYS.REPORTS;
     const base = Array.isArray(PBS.INITIAL_FLOOD_REPORTS) ? PBS.INITIAL_FLOOD_REPORTS : [];
+    const ttlHours = typeof PBS.getReportTtlHours === 'function' ? PBS.getReportTtlHours() : 24;
+    const filterActive = (arr) =>
+      arr.filter((item) => !(typeof PBS.isReportExpired === 'function' && PBS.isReportExpired(item, ttlHours)));
+
     try {
       const savedRaw = window.localStorage.getItem(key);
       if (savedRaw) {
         const parsed = JSON.parse(savedRaw);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) {
+          const active = filterActive(parsed);
+          if (active.length !== parsed.length) {
+            saveLocalReports(active);
+          }
+          return active;
+        }
       }
     } catch {
       // Abaikan jika localStorage tidak tersedia
     }
-    return base.map((item) => ({ ...item }));
+    return filterActive(base.map((item) => ({ ...item })));
   }
 
   function saveLocalReports(list) {
@@ -240,16 +250,30 @@
       };
     }
 
+    const ttlHours = typeof PBS.getReportTtlHours === 'function' ? PBS.getReportTtlHours() : 24;
+    const cutoffIso = new Date(Date.now() - ttlHours * 60 * 60 * 1000).toISOString();
+
+    // Bersihkan laporan kedaluwarsa (>24 jam) di database secara otomatis jika RPC tersedia
+    try {
+      await client.rpc('cleanup_expired_reports');
+    } catch {
+      // Abaikan bila fungsi RPC belum dipasang di Supabase; filter gte tetap melindungi tampilan
+    }
+
     const { data, error } = await client
       .from('reports')
       .select(
         'id, reporter_name, latitude, longitude, district, village, location_description, water_level, flood_status, road_condition, description, photo_url, verification_status, created_at, updated_at'
       )
       .in('verification_status', ['terverifikasi', 'belum_diverifikasi'])
+      .gte('updated_at', cutoffIso)
       .order('updated_at', { ascending: false });
 
     if (error) return { reports: [], configured: true, error };
-    return { reports: data || [], configured: true, error: null };
+    const activeReports = (data || []).filter(
+      (r) => !(typeof PBS.isReportExpired === 'function' && PBS.isReportExpired(r, ttlHours))
+    );
+    return { reports: activeReports, configured: true, error: null };
   }
 
   async function fetchReportById(reportId) {
