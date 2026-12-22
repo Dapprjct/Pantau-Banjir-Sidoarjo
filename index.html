@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="" />
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=3" />
 </head>
 <body class="map-page">
   <!-- Header Ringkas Biru Tua (tanpa navigasi tidak relevan & tanpa tautan admin) -->
@@ -147,6 +147,35 @@
       </button>
     </div>
 
+    <!-- Tombol Cepat Gaya Google Maps (Lokasi Saya & Rute Google Maps) -->
+    <div class="gmap-quick-actions" aria-label="Navigasi cepat peta">
+      <button
+        type="button"
+        id="btn-gmap-locate"
+        class="gmap-fab gmap-fab-locate"
+        title="Pusatkan ke lokasi GPS saya"
+        aria-label="Pusatkan ke lokasi GPS saya"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <polygon points="15.8 8.2 13.5 13.5 8.2 15.8 10.5 10.5 15.8 8.2" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="12" r="1.4" fill="#FFFFFF" stroke="none" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        id="btn-gmap-directions"
+        class="gmap-fab gmap-fab-directions"
+        title="Buka rute di Google Maps"
+        aria-label="Buka rute di Google Maps"
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M21.71 11.29l-9-9a1 1 0 0 0-1.42 0l-9 9a1 1 0 0 0 0 1.42l9 9a1 1 0 0 0 1.42 0l9-9a1 1 0 0 0 0-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 0 1 1-1h5V7.5l3.5 3.5-3.5 3.5z" />
+        </svg>
+      </button>
+    </div>
+
     <!-- Tombol Mengambang "+ LAPORKAN BANJIR" -->
     <button type="button" id="fab-report-btn" class="fab-report-btn" aria-label="Laporkan titik banjir baru">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
@@ -214,7 +243,11 @@
           <input type="hidden" id="report-lng" name="longitude" />
         </div>
 
-        <!-- 4 & 5. Kecamatan & Desa/Kelurahan -->
+        <!-- 4 & 5. Kecamatan & Desa/Kelurahan (otomatis terisi saat memakai GPS / pilih peta) -->
+        <div class="area-auto-header">
+          <span class="area-auto-note">Otomatis terisi saat menggunakan GPS atau pilih titik di peta (tetap bisa diubah manual)</span>
+          <span id="report-area-auto-badge" class="area-auto-badge hidden">Terisi otomatis</span>
+        </div>
         <div class="form-grid-2">
           <div class="form-group">
             <label for="report-district">Kecamatan <span class="label-req">*</span></label>
@@ -373,17 +406,17 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" crossorigin=""></script>
-  <script src="js/config.js"></script>
+  <script src="js/config.js?v=3"></script>
   <script src="js/constants.js"></script>
-  <script src="js/sidoarjo-data.js"></script>
+  <script src="js/sidoarjo-data.js?v=3"></script>
   <script src="js/initial-reports.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/ui/toast.js"></script>
   <script src="js/services/reports-service.js"></script>
-  <script src="js/ui/map-controller.js"></script>
-  <script src="js/ui/detail-panel.js"></script>
-  <script src="js/ui/report-modal.js"></script>
+  <script src="js/ui/map-controller.js?v=3"></script>
+  <script src="js/ui/detail-panel.js?v=3"></script>
+  <script src="js/ui/report-modal.js?v=3"></script>
   <script src="js/ui/update-modal.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/app.js?v=3"></script>
 </body>
 </html>
