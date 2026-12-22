@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="" />
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="css/styles.css?v=5" />
+  <link rel="stylesheet" href="css/styles.css?v=6" />
 </head>
 <body class="map-page">
   <!-- Area Peta Utama (Full Screen dengan UI Mengambang) -->
@@ -148,6 +148,13 @@
         </svg>
         <span>Legenda</span>
       </button>
+      <button type="button" id="btn-ttl-badge" class="ttl-notice-pill" title="Laporan otomatis terhapus setelah 24 jam tanpa pembaruan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.5" />
+          <polyline points="12 7 12 12 15.5 14" />
+        </svg>
+        <span>Laporan berlaku 24 jam</span>
+      </button>
     </div>
 
     <!-- Tombol Cepat Bulat (Lokasi Saya & Jenis Peta / Rute) -->
@@ -254,7 +261,7 @@
       <div class="modal-header">
         <div>
           <h2 id="report-modal-title">Laporkan Titik Banjir</h2>
-          <p class="modal-subtitle">Laporan masyarakat akan tampil abu-abu hingga diverifikasi oleh admin.</p>
+          <p class="modal-subtitle">Laporan berlaku 24 jam (otomatis terhapus bila tidak diperbarui) dan tampil abu-abu hingga diverifikasi admin.</p>
         </div>
         <button type="button" id="report-modal-close" class="modal-close-btn" aria-label="Tutup formulir">&times;</button>
       </div>
@@ -457,16 +464,16 @@
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" crossorigin=""></script>
   <script src="js/config.js?v=3"></script>
-  <script src="js/constants.js"></script>
+  <script src="js/constants.js?v=6"></script>
   <script src="js/sidoarjo-data.js?v=3"></script>
-  <script src="js/initial-reports.js"></script>
+  <script src="js/initial-reports.js?v=6"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/ui/toast.js"></script>
-  <script src="js/services/reports-service.js"></script>
-  <script src="js/ui/map-controller.js?v=5"></script>
-  <script src="js/ui/detail-panel.js?v=3"></script>
+  <script src="js/services/reports-service.js?v=6"></script>
+  <script src="js/ui/map-controller.js?v=6"></script>
+  <script src="js/ui/detail-panel.js?v=6"></script>
   <script src="js/ui/report-modal.js?v=4"></script>
   <script src="js/ui/update-modal.js"></script>
-  <script src="js/app.js?v=5"></script>
+  <script src="js/app.js?v=6"></script>
 </body>
 </html>
